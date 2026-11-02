@@ -566,6 +566,15 @@
                 
                 
                 
+                {% if user.is_staff and perms.dashboard.change_payment %}
+                    <div class="nav-item">
+                        <a class="nav-link {% if 'registration_' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'dashboard:registration_list' %}">
+                            <span class="material-icons">how_to_reg</span>
+                            Member Registrations
+                        </a>
+                    </div>
+                {% endif %}
+
                 {% if user.is_staff %}
                     <div class="nav-item">
                         <a class="nav-link" href="/admin/" target="_blank">

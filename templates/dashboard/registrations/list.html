@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Member Registrations - AKILIMO Dashboard{% endblock %}
+
+{% block extra_css %}{% include 'dashboard/registrations/_styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header mb-4">
+    <h1 class="page-title">
+        <span class="material-icons">how_to_reg</span>
+        Member Registrations
+    </h1>
+    <p class="page-subtitle">Settle payments that didn't complete on their own, and manage who has access.</p>
+</div>
+
+<nav class="reg-tabs" aria-label="Filter registrations">
+    {% for tab in tabs %}
+    <a class="reg-tab {% if tab.key == selected %}selected{% endif %} {% if tab.key == 'review' and tab.count %}attention{% endif %}"
+       href="?status={{ tab.key }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}"
+       {% if tab.key == selected %}aria-current="true"{% endif %}>
+        <div class="reg-tab-top">
+            <span class="reg-tab-count">{{ tab.count|intcomma }}</span>
+            <span class="material-icons">{{ tab.icon }}</span>
+        </div>
+        <div class="reg-tab-label">{{ tab.label }}</div>
+    </a>
+    {% endfor %}
+    <a class="reg-tab {% if selected == 'all' %}selected{% endif %}"
+       href="?status=all{% if search %}&amp;q={{ search|urlencode }}{% endif %}"
+       {% if selected == 'all' %}aria-current="true"{% endif %}>
+        <div class="reg-tab-top">
+            <span class="reg-tab-count">{{ all_count|intcomma }}</span>
+            <span class="material-icons">groups</span>
+        </div>
+        <div class="reg-tab-label">All registrations</div>
+    </a>
+</nav>
+
+<div class="reg-card">
+    <div class="reg-card-header">
+        <h5>{{ page.paginator.count|intcomma }} registration{{ page.paginator.count|pluralize }}</h5>
+        <form method="get" class="d-flex gap-2 flex-wrap" role="search">
+            <input type="hidden" name="status" value="{{ selected }}">
+            <input type="search" name="q" value="{{ search }}" class="form-control form-control-sm" style="min-width: min(320px, 55vw);"
+                   placeholder="Name, email, organization or reference" aria-label="Search registrations">
+            <button type="submit" class="btn btn-sm btn-primary">Search</button>
+            {% if search %}<a class="btn btn-sm btn-outline-secondary" href="?status={{ selected }}">Clear</a>{% endif %}
+        </form>
+    </div>
+
+    {% if page.object_list %}
+    <div class="table-responsive">
+        <table class="table reg-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Registration</th>
+                    <th>Status</th>
+                    <th>Waiting for review</th>
+                    <th>Signed up</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for membership in page %}
+                {% with member=membership.member organization=membership.member.profile.partner_organization %}
+                <tr>
+                    <td>
+                        <a class="reg-name" href="{% url 'dashboard:registration_detail' membership.pk %}">
+                            {% if organization %}{{ organization.name }}{% else %}{{ member.get_full_name|default:member.username }}{% endif %}
+                        </a>
+                        <div class="reg-sub">
+                            {% if organization %}{{ member.get_full_name|default:member.username }} &middot; {% endif %}{{ member.email }}
+                        </div>
+                        {% if organization.membership_category %}<div class="reg-sub">{{ organization.membership_category }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-{{ membership.registration_stage.color }}">{{ membership.registration_stage.label }}</span>
+                        {% if membership.is_free_membership %}<span class="badge bg-info">Free</span>{% endif %}
+                    </td>
+                    <td>
+                        {% for payment in membership.payments_to_review %}
+                        <div>
+                            <strong>{{ payment.formatted_amount }}</strong>
+                            <span class="reg-sub">{{ payment.get_payment_purpose_display }}{% if payment.subscription_year %} {{ payment.subscription_year }}{% endif %}</span>
+                        </div>
+                        <div class="reg-sub">{{ payment.created_at|timesince }} ago</div>
+                        {% empty %}
+                        <span class="reg-sub">&mdash;</span>
+                        {% endfor %}
+                    </td>
+                    <td class="text-nowrap">
+                        {{ member.date_joined|date:"j M Y" }}
+                    </td>
+                    <td class="text-end">
+                        <a class="btn btn-sm {% if membership.payments_to_review %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                           href="{% url 'dashboard:registration_detail' membership.pk %}">
+                            {% if membership.payments_to_review %}Review{% else %}Open{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% endwith %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif search %}
+    <div class="reg-empty">
+        <span class="material-icons">search_off</span>
+        Nothing here matches &ldquo;{{ search }}&rdquo;. <a href="?status=all&amp;q={{ search|urlencode }}">Search all registrations</a>
+    </div>
+    {% elif selected == 'review' %}
+    <div class="reg-empty">
+        <span class="material-icons">task_alt</span>
+        All caught up. No payments are waiting for review.
+        <div class="reg-sub mt-2">Member paid by bank transfer? Find their registration under <a href="?status=registration">Registration fee due</a> and record the payment there.</div>
+    </div>
+    {% else %}
+    <div class="reg-empty">
+        <span class="material-icons">inbox</span>
+        No registrations here.
+    </div>
+    {% endif %}
+
+    {% if page.has_other_pages %}
+    <div class="reg-card-body d-flex justify-content-between align-items-center">
+        {% if page.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?status={{ selected }}&amp;q={{ search|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>
+        {% else %}<span></span>{% endif %}
+        <span class="reg-sub">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?status={{ selected }}&amp;q={{ search|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>
+        {% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

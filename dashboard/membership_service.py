@@ -15,6 +15,8 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
+from django.db import transaction
+from django.db.models import Exists, F, OuterRef
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -296,3 +298,185 @@ def copy_organization_membership_to(user):
     membership.membership_type = 'organization'
     membership.save()
     return membership
+
+
+# ─── Registration management ─────────────────────────────────────────────────
+#
+# Staff settle payments that didn't complete on their own, from the registration
+# portal. Marking a payment successful goes through the usual Payment signal, which
+# updates the membership, copies it to the rest of the organization and emails the
+# receipt, so a manual approval has the same effect as a Paystack callback.
+
+# Paystack marks a payment failed when it can't confirm it, even if it was only
+# unreachable at the time, so failed payments can still be settled.
+REVIEWABLE_STATUSES = ('pending', 'processing', 'failed')
+
+
+class PaymentReviewError(Exception):
+    """A payment can't be settled; the message is shown to the staff member."""
+
+
+def registrations():
+    """
+    One membership per registration: an organization's admin or a legacy individual.
+
+    An organization's other members share its admin's membership, so they aren't
+    listed separately. Staff accounts and closed accounts aren't registrations.
+    """
+    from .models import Membership
+
+    return Membership.objects.filter(member__is_active=True, member__is_staff=False).exclude(
+        member__profile__partner_organization__membership_category__isnull=False,
+        member__profile__is_partner_admin=False,
+    )
+
+
+def open_payments_to_review():
+    """
+    Unfinished payments that would still change something if settled.
+
+    A payment left pending after the member paid another way (say, they clicked Pay
+    twice) has nothing left to settle, so it doesn't wait in the queue.
+    """
+    from .models import Payment
+
+    return Payment.objects.filter(status__in=('pending', 'processing')).exclude(
+        payment_purpose='registration', membership__registration_paid=True,
+    ).exclude(
+        payment_purpose='annual_dues', subscription_year__lte=F('membership__annual_dues_paid_for_year'),
+    )
+
+
+def has_payment_to_review():
+    return Exists(open_payments_to_review().filter(membership=OuterRef('pk')))
+
+
+def approval_problem(payment):
+    """Why ``payment`` can't be settled, or None. Settling it would overwrite what the member already holds."""
+    membership = payment.membership
+    if payment.payment_purpose == 'registration':
+        if membership.registration_paid:
+            return 'The registration fee is already settled.'
+        return None
+    if not membership.registration_paid:
+        return 'The registration fee has to be settled before annual dues.'
+    paid_through = membership.annual_dues_paid_for_year
+    if paid_through and payment.subscription_year and payment.subscription_year <= paid_through:
+        return f'Annual dues are already settled through {paid_through}.'
+    return None
+
+
+def _settle_payment(payment, staff_user, note, method=None, gateway_data=None):
+    """Mark ``payment`` successful under a lock, so two people can't settle it at once."""
+    from .models import Payment
+
+    with transaction.atomic():
+        locked = Payment.objects.select_for_update().select_related('membership').get(pk=payment.pk)
+        if locked.status not in REVIEWABLE_STATUSES:
+            raise PaymentReviewError(f'This payment is already {locked.get_status_display().lower()}.')
+        problem = approval_problem(locked)
+        if problem:
+            raise PaymentReviewError(problem)
+
+        locked.status = 'successful'
+        locked.paid_at = timezone.now()
+        locked.reviewed_by = staff_user
+        locked.reviewed_at = timezone.now()
+        locked.review_note = note
+        if method:
+            locked.payment_method = method
+        if gateway_data is not None:
+            locked.gateway_response = gateway_data
+        if locked.payment_purpose == 'annual_dues' and not locked.subscription_year:
+            locked.subscription_year = date.today().year
+        locked.save()
+
+    logger.info("%s settled payment %s: %s", staff_user.get_username(), locked.payment_id, note)
+    return locked
+
+
+def approve_payment(payment, staff_user, note, method=None):
+    """Staff confirm they've seen the money, for a payment that didn't settle by itself."""
+    return _settle_payment(payment, staff_user, note, method=method)
+
+
+def check_payment_with_paystack(payment, staff_user):
+    """
+    Ask Paystack about ``payment`` and settle it if Paystack has the money.
+
+    Returns (settled, message). Unless Paystack confirms the full amount the payment
+    is left as it is, so a Paystack outage or short payment never changes anything.
+    """
+    from .paystack_service import PaystackService
+
+    if payment.status not in REVIEWABLE_STATUSES:
+        raise PaymentReviewError(f'This payment is already {payment.get_status_display().lower()}.')
+    if not payment.paystack_reference:
+        raise PaymentReviewError('This payment has no Paystack reference to check.')
+
+    response = PaystackService().verify_transaction(payment.paystack_reference)
+    if not response.get('status'):
+        return False, (
+            "Paystack couldn't confirm this payment, so nothing was changed. "
+            "Try again later, or approve it manually once you've seen the money."
+        )
+
+    data = response.get('data') or {}
+    if data.get('status') != 'success':
+        return False, f"Paystack reports this payment as “{data.get('status', 'unknown')}”, so no money has been received."
+    if not payment.is_covered_by_gateway(data):
+        return False, (
+            f"Paystack received only {int(data.get('amount') or 0) / 100:,.2f} {data.get('currency', '')} "
+            f"against {payment.formatted_amount}, so the payment was not settled."
+        )
+
+    _settle_payment(payment, staff_user, 'Confirmed with Paystack.', gateway_data=data)
+    return True, 'Paystack confirmed the payment.'
+
+
+def close_payment(payment, staff_user, note):
+    """Close a payment that was never made. It stays reviewable, in case that turns out to be wrong."""
+    from .models import Payment
+
+    with transaction.atomic():
+        locked = Payment.objects.select_for_update().get(pk=payment.pk)
+        if locked.status not in REVIEWABLE_STATUSES:
+            raise PaymentReviewError(f'This payment is already {locked.get_status_display().lower()}.')
+        locked.status = 'failed'
+        locked.reviewed_by = staff_user
+        locked.reviewed_at = timezone.now()
+        locked.review_note = note
+        locked.save()
+    logger.info("%s closed payment %s: %s", staff_user.get_username(), locked.payment_id, note)
+    return locked
+
+
+def record_offline_payment(membership, staff_user, purpose, year, amount, method, note):
+    """Add and settle a payment that was made outside Paystack and so has no record yet."""
+    from .models import Payment
+
+    with transaction.atomic():
+        payment = Payment.objects.create(
+            membership=membership,
+            amount=amount,
+            payment_method=method,
+            payment_purpose=purpose,
+            subscription_year=year if purpose == 'annual_dues' else None,
+            description=f"{dict(Payment.PAYMENT_PURPOSE_CHOICES)[purpose]} - recorded by staff",
+        )
+        return _settle_payment(payment, staff_user, note)
+
+
+def set_registration_suspended(membership, suspended, reason=''):
+    """Suspend or restore everyone a registration covers."""
+    from .models import Membership
+
+    org = get_billing_organization(membership.member)
+    people = (
+        Membership.objects.filter(member__profile__partner_organization=org)
+        if org else Membership.objects.filter(pk=membership.pk)
+    )
+    for person in people:
+        person.access_suspended = suspended
+        person.access_suspended_reason = reason
+        person.save()

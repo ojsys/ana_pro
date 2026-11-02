@@ -1,0 +1,301 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}{{ member.get_full_name|default:member.username }} - Member Registrations{% endblock %}
+
+{% block extra_css %}{% include 'dashboard/registrations/_styles.html' %}{% endblock %}
+
+{% block content %}
+<a class="reg-back" href="{% url 'dashboard:registration_list' %}">
+    <span class="material-icons">arrow_back</span> Member Registrations
+</a>
+<div class="page-header mb-4">
+    <h1 class="page-title">
+        <span class="material-icons">{% if organization %}business{% else %}person{% endif %}</span>
+        {% if organization %}{{ organization.name }}{% else %}{{ member.get_full_name|default:member.username }}{% endif %}
+    </h1>
+    <p class="page-subtitle mb-0">
+        <span class="badge bg-{{ membership.registration_stage.color }}">{{ membership.registration_stage.label }}</span>
+        {% if membership.is_free_membership %}<span class="badge bg-info">Free</span>{% endif %}
+        {% if organization.membership_category %}&nbsp;{{ organization.membership_category }}{% endif %}
+    </p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="reg-card">
+            <div class="reg-card-header">
+                <h5>Payments</h5>
+            </div>
+            {% for payment in payments %}
+            <div class="reg-payment {% if payment.can_review and payment.status != 'failed' and not payment.problem %}open{% endif %}">
+                <div class="reg-payment-top">
+                    <div>
+                        <div class="reg-amount">{{ payment.formatted_amount }}</div>
+                        <div>{{ payment.get_payment_purpose_display }}{% if payment.subscription_year %} &middot; {{ payment.subscription_year }}{% endif %}</div>
+                        <div class="reg-sub">
+                            {{ payment.get_payment_method_display }} &middot;
+                            {% if payment.paid_at %}paid {{ payment.paid_at|date:"j M Y, H:i" }}{% else %}started {{ payment.created_at|date:"j M Y, H:i" }}{% endif %}
+                        </div>
+                        {% if payment.paystack_reference %}<div class="reg-mono reg-sub">{{ payment.paystack_reference }}</div>{% endif %}
+                    </div>
+                    <div>
+                        <span class="badge bg-{% if payment.status == 'successful' %}success{% elif payment.status == 'failed' %}danger{% elif payment.status == 'pending' or payment.status == 'processing' %}warning text-dark{% else %}secondary{% endif %}">{{ payment.get_status_display }}</span>
+                    </div>
+                </div>
+
+                {% if payment.review_note %}
+                <div class="reg-review-note">
+                    {{ payment.review_note }}
+                    <div class="reg-sub">
+                        {{ payment.reviewed_by.get_full_name|default:payment.reviewed_by.username|default:"Staff" }}, {{ payment.reviewed_at|date:"j M Y, H:i" }}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if payment.can_review %}
+                    {% if payment.problem %}
+                    <div class="reg-problem"><span class="material-icons">info</span>{{ payment.problem }} This payment can't be approved.</div>
+                    {% endif %}
+                    <div class="reg-actions">
+                        {% if payment.paystack_reference %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="check">
+                            <input type="hidden" name="payment_id" value="{{ payment.pk }}">
+                            <button type="submit" class="btn btn-sm btn-primary">Check with Paystack</button>
+                        </form>
+                        {% endif %}
+                        {% if not payment.problem %}
+                        <details>
+                            <summary class="btn btn-sm btn-outline-success">Approve manually</summary>
+                            <form method="post" class="reg-panel">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="approve">
+                                <input type="hidden" name="payment_id" value="{{ payment.pk }}">
+                                <p class="reg-sub">Approve only once you've seen {{ payment.formatted_amount }} arrive. This gives the member what they paid for and emails them a receipt, and it can't be undone from here.</p>
+                                <div class="mb-3">
+                                    <label class="form-label" for="{{ payment.approve_form.payment_method.id_for_label }}">{{ payment.approve_form.payment_method.label }}</label>
+                                    {{ payment.approve_form.payment_method }}
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="{{ payment.approve_form.note.id_for_label }}">{{ payment.approve_form.note.label }}</label>
+                                    {{ payment.approve_form.note }}
+                                </div>
+                                <div class="reg-form-actions">
+                                    <button type="submit" class="btn btn-sm btn-success">Approve {{ payment.formatted_amount }}</button>
+                                </div>
+                            </form>
+                        </details>
+                        {% endif %}
+                        {% if payment.status != 'failed' %}
+                        <details>
+                            <summary class="btn btn-sm btn-outline-secondary">Close as not paid</summary>
+                            <form method="post" class="reg-panel">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="close">
+                                <input type="hidden" name="payment_id" value="{{ payment.pk }}">
+                                <div class="mb-3">
+                                    <label class="form-label" for="{{ payment.close_form.note.id_for_label }}">{{ payment.close_form.note.label }}</label>
+                                    {{ payment.close_form.note }}
+                                </div>
+                                <div class="reg-form-actions">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Close payment</button>
+                                </div>
+                            </form>
+                        </details>
+                        {% endif %}
+                    </div>
+                {% elif payment.status == 'successful' %}
+                    <div class="reg-actions">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="resend">
+                            <input type="hidden" name="payment_id" value="{{ payment.pk }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Resend receipt</button>
+                        </form>
+                        {% if payment.receipt_email_sent_at %}<span class="reg-sub align-self-center">Receipt sent {{ payment.receipt_email_sent_at|date:"j M Y" }}</span>{% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="reg-empty">
+                <span class="material-icons">receipt_long</span>
+                No payments yet. If they paid by bank transfer, record it below.
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="reg-card">
+            <div class="reg-card-body">
+                <details class="reg-disclosure" {% if show_record_form %}open{% endif %}>
+                    <summary class="btn btn-outline-primary btn-sm">
+                        <span class="material-icons me-1" style="font-size: 18px;">add</span>
+                        Record a payment made outside Paystack
+                    </summary>
+                    <form method="post" id="recordPaymentForm"
+                          data-registration-fee="{{ registration_fee.price|stringformat:'s' }}"
+                          data-annual-dues="{{ annual_dues.price|stringformat:'s' }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="record">
+                        {% if record_form.non_field_errors %}<div class="alert alert-danger">{{ record_form.non_field_errors }}</div>{% endif %}
+                        <div class="row">
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label" for="{{ record_form.payment_purpose.id_for_label }}">{{ record_form.payment_purpose.label }}</label>
+                                {{ record_form.payment_purpose }}
+                            </div>
+                            <div class="col-sm-6 mb-3" id="recordYear">
+                                <label class="form-label" for="{{ record_form.subscription_year.id_for_label }}">{{ record_form.subscription_year.label }}</label>
+                                {{ record_form.subscription_year }}
+                                {% if record_form.subscription_year.errors %}<div class="invalid-feedback d-block">{{ record_form.subscription_year.errors.0 }}</div>{% endif %}
+                            </div>
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label" for="{{ record_form.amount.id_for_label }}">{{ record_form.amount.label }}</label>
+                                {{ record_form.amount }}
+                                {% if record_form.amount.errors %}<div class="invalid-feedback d-block">{{ record_form.amount.errors.0 }}</div>{% endif %}
+                            </div>
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label" for="{{ record_form.payment_method.id_for_label }}">{{ record_form.payment_method.label }}</label>
+                                {{ record_form.payment_method }}
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ record_form.note.id_for_label }}">{{ record_form.note.label }}</label>
+                            {{ record_form.note }}
+                            {% if record_form.note.errors %}<div class="invalid-feedback d-block">{{ record_form.note.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="reg-form-actions">
+                            <button type="submit" class="btn btn-sm btn-success">Record payment</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="reg-card">
+            <div class="reg-card-header"><h5>Access</h5></div>
+            <div class="reg-card-body">
+                <ul class="reg-checks">
+                    <li>
+                        <span class="material-icons {% if membership.registration_paid %}reg-yes{% else %}reg-no{% endif %}">{% if membership.registration_paid %}check_circle{% else %}radio_button_unchecked{% endif %}</span>
+                        <div>
+                            Registration fee
+                            <div class="reg-sub">
+                                {% if membership.is_free_membership %}Waived
+                                {% elif membership.registration_paid %}{% if membership.registration_payment_date %}Paid {{ membership.registration_payment_date|date:"j M Y" }}{% else %}Paid{% endif %}
+                                {% elif registration_fee.price %}&#8358;{{ registration_fee.price|floatformat:2|intcomma }} due
+                                {% else %}Due{% endif %}
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="material-icons {% if dues_paid %}reg-yes{% else %}reg-no{% endif %}">{% if dues_paid %}check_circle{% else %}radio_button_unchecked{% endif %}</span>
+                        <div>
+                            {{ year }} annual dues
+                            <div class="reg-sub">
+                                {% if membership.is_free_membership and dues_paid %}Waived
+                                {% elif dues_paid %}{% if membership.last_annual_dues_payment_date %}Paid {{ membership.last_annual_dues_payment_date|date:"j M Y" }}{% else %}Paid{% endif %}
+                                {% elif annual_dues.price %}&#8358;{{ annual_dues.price|floatformat:2|intcomma }} due
+                                {% else %}Due{% endif %}
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="material-icons {% if membership.has_active_subscription and membership.registration_paid %}reg-yes{% else %}reg-no{% endif %}">{% if membership.has_active_subscription and membership.registration_paid %}check_circle{% else %}radio_button_unchecked{% endif %}</span>
+                        <div>
+                            Dashboard, certificate and ID card
+                            <div class="reg-sub">{% if membership.access_suspended %}Suspended{% elif membership.has_active_subscription and membership.registration_paid %}Unlocked{% else %}Locked until both are settled{% endif %}</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="material-icons {% if member.has_usable_password %}reg-yes{% else %}reg-no{% endif %}">{% if member.has_usable_password %}check_circle{% else %}radio_button_unchecked{% endif %}</span>
+                        <div>
+                            Can sign in
+                            <div class="reg-sub">{% if member.last_login %}Last signed in {{ member.last_login|date:"j M Y" }}{% elif member.has_usable_password %}Hasn't signed in yet{% else %}Hasn't set a password{% endif %}</div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="reg-card">
+            <div class="reg-card-header"><h5>Contact</h5></div>
+            <div class="reg-card-body">
+                <dl class="reg-info">
+                    <dt>Name</dt>
+                    <dd>{{ member.get_full_name|default:member.username }}{% if organization %} <span class="badge bg-success">Admin</span>{% endif %}</dd>
+                    <dt>Email</dt>
+                    <dd><a href="mailto:{{ member.email }}">{{ member.email|default:"—" }}</a></dd>
+                    <dt>Phone</dt>
+                    <dd>{{ profile.phone_number|default:"—" }}</dd>
+                    <dt>Position</dt>
+                    <dd>{{ profile.position|default:"—" }}</dd>
+                    <dt>Signed up</dt>
+                    <dd>{{ member.date_joined|date:"j M Y" }}</dd>
+                    {% if colleagues %}
+                    <dt>Also on this membership</dt>
+                    {% for colleague in colleagues %}
+                    <dd>{{ colleague.user.get_full_name|default:colleague.user.username }} <span class="reg-sub">{{ colleague.user.email }}</span></dd>
+                    {% endfor %}
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="reg-card">
+            <div class="reg-card-header"><h5>Suspension</h5></div>
+            <div class="reg-card-body">
+                {% if membership.access_suspended %}
+                <p class="mb-2">Access is suspended{% if organization %} for everyone in this organization{% endif %}.</p>
+                {% if membership.access_suspended_reason %}<div class="reg-review-note mb-3">{{ membership.access_suspended_reason }}</div>{% endif %}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="restore">
+                    <button type="submit" class="btn btn-sm btn-success">Restore access</button>
+                </form>
+                {% else %}
+                <details class="reg-disclosure">
+                    <summary class="btn btn-sm btn-outline-danger">Suspend access</summary>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="suspend">
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ suspend_form.reason.id_for_label }}">{{ suspend_form.reason.label }}</label>
+                            {{ suspend_form.reason }}
+                        </div>
+                        {% if organization %}<p class="reg-sub">This suspends everyone in {{ organization.name }}.</p>{% endif %}
+                        <div class="reg-form-actions">
+                            <button type="submit" class="btn btn-sm btn-danger">Suspend</button>
+                        </div>
+                    </form>
+                </details>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Only dues have a year, and the amount follows what the payment is for.
+    const recordForm = document.getElementById('recordPaymentForm');
+    if (recordForm) {
+        const purpose = recordForm.elements['payment_purpose'];
+        const amount = recordForm.elements['amount'];
+        const fees = { registration: recordForm.dataset.registrationFee, annual_dues: recordForm.dataset.annualDues };
+        const showYear = function () {
+            document.getElementById('recordYear').hidden = purpose.value !== 'annual_dues';
+        };
+        purpose.addEventListener('change', function () {
+            showYear();
+            if (fees[purpose.value]) {
+                amount.value = fees[purpose.value];
+            }
+        });
+        showYear();
+    }
+</script>
+{% endblock %}

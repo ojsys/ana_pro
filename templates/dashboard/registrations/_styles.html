@@ -1,0 +1,60 @@
+<style>
+    .reg-back { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; margin-bottom: 8px; }
+    .reg-back:hover { color: var(--primary-green); }
+    .reg-back .material-icons { font-size: 18px; }
+
+    .reg-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .reg-tab { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); padding: 16px 18px; text-decoration: none; color: var(--text-primary); border: 2px solid transparent; transition: box-shadow 0.2s, border-color 0.2s; display: block; }
+    .reg-tab:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.1); color: var(--text-primary); }
+    .reg-tab.selected { border-color: var(--primary-green); background: var(--surface-green); }
+    .reg-tab-top { display: flex; justify-content: space-between; align-items: center; }
+    .reg-tab-count { font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: var(--primary-green); }
+    .reg-tab .material-icons { color: var(--accent-green); }
+    .reg-tab-label { font-size: 0.8125rem; color: var(--text-secondary); margin-top: 2px; }
+    .reg-tab.attention .reg-tab-count, .reg-tab.attention .material-icons { color: #E65100; }
+
+    .reg-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; }
+    .reg-card-header { padding: 16px 20px; border-bottom: 1px solid #F0F0F0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .reg-card-header h5 { margin: 0; font-size: 1.05rem; font-weight: 500; }
+    .reg-card-body { padding: 20px; }
+
+    .reg-table th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); font-weight: 500; white-space: nowrap; }
+    .reg-table td, .reg-table th { padding: 14px 16px; }
+    .reg-name { font-weight: 500; color: var(--text-primary); text-decoration: none; }
+    .reg-name:hover { color: var(--primary-green); text-decoration: underline; }
+    .reg-sub { color: var(--text-secondary); font-size: 0.8125rem; }
+    .reg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; word-break: break-all; }
+
+    .reg-empty { text-align: center; padding: 56px 20px; color: var(--text-secondary); }
+    .reg-empty .material-icons { font-size: 48px; color: var(--accent-green); display: block; margin-bottom: 8px; }
+
+    .reg-checks { list-style: none; padding: 0; margin: 0; }
+    .reg-checks li { display: flex; gap: 10px; padding: 8px 0; align-items: flex-start; }
+    .reg-checks .material-icons { font-size: 20px; }
+    .reg-yes { color: var(--success-green); }
+    .reg-no { color: #BDBDBD; }
+    .reg-info { margin: 0; }
+    .reg-info dt { font-size: 0.75rem; color: var(--text-secondary); font-weight: 400; margin-top: 12px; }
+    .reg-info dt:first-child { margin-top: 0; }
+    .reg-info dd { margin: 0; overflow-wrap: anywhere; }
+
+    .reg-payment { padding: 18px 20px; border-bottom: 1px solid #F0F0F0; }
+    .reg-payment:last-child { border-bottom: 0; border-radius: 0 0 12px 12px; }
+    .reg-payment.open { background: #FFFBF2; box-shadow: inset 4px 0 0 #F9A825; }
+    .reg-payment-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .reg-amount { font-size: 1.15rem; font-weight: 600; }
+    .reg-review-note { margin-top: 10px; padding: 8px 12px; background: #F5F5F5; border-radius: 8px; font-size: 0.875rem; }
+    .reg-problem { margin-top: 10px; font-size: 0.875rem; color: #8D6E00; display: flex; gap: 6px; align-items: center; }
+    .reg-problem .material-icons { font-size: 18px; }
+
+    .reg-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: flex-start; }
+    .reg-actions details[open] { flex-basis: 100%; }
+    .reg-actions summary { list-style: none; cursor: pointer; display: inline-block; }
+    .reg-actions summary::-webkit-details-marker { display: none; }
+    .reg-actions .reg-panel { margin-top: 10px; background: #fff; border: 1px solid #E0E0E0; border-radius: 10px; padding: 16px; }
+    .reg-card .btn-sm { padding: 6px 14px; font-size: 0.75rem; line-height: 1.5; border-radius: 6px; border-width: 1px; }
+    .reg-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    details.reg-disclosure > summary { list-style: none; cursor: pointer; display: inline-flex; }
+    details.reg-disclosure > summary::-webkit-details-marker { display: none; }
+    details.reg-disclosure[open] > summary { margin-bottom: 16px; }
+</style>

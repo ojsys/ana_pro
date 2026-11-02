@@ -1,9 +1,11 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import Q
-from .models import UserProfile, PartnerOrganization, MembershipType, Sector
+from .models import UserProfile, PartnerOrganization, MembershipType, Payment, Sector
 
 
 class CustomUserCreationForm(UserCreationForm):
@@ -462,3 +464,56 @@ class PartnerOrganizationForm(forms.ModelForm):
             'success_story': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+
+class ApprovePaymentForm(forms.Form):
+    """What staff confirm when they approve a payment that didn't settle by itself."""
+    payment_method = forms.ChoiceField(
+        choices=Payment.PAYMENT_METHODS, label='Paid by', widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    note = forms.CharField(
+        label='Proof of payment',
+        widget=forms.Textarea(attrs={
+            'class': 'form-control', 'rows': 2,
+            'placeholder': 'e.g. Transfer ref 0012345 seen on the GTBank statement, 3 Nov',
+        }),
+    )
+
+
+class ClosePaymentForm(forms.Form):
+    note = forms.CharField(
+        label='Reason',
+        widget=forms.Textarea(attrs={
+            'class': 'form-control', 'rows': 2, 'placeholder': 'e.g. Checkout abandoned, no money received',
+        }),
+    )
+
+
+class RecordPaymentForm(ApprovePaymentForm):
+    """A payment made outside Paystack, which has no record yet."""
+    payment_purpose = forms.ChoiceField(
+        choices=Payment.PAYMENT_PURPOSE_CHOICES, label='Payment for',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    subscription_year = forms.IntegerField(
+        label='Dues year', min_value=2000, max_value=2100, required=False,
+        widget=forms.NumberInput(attrs={'class': 'form-control'}),
+    )
+    amount = forms.DecimalField(
+        label='Amount (₦)', min_value=Decimal('0.01'), max_digits=10, decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+    )
+    field_order = ['payment_purpose', 'subscription_year', 'amount', 'payment_method', 'note']
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('payment_purpose') == 'annual_dues' and not cleaned.get('subscription_year'):
+            self.add_error('subscription_year', 'Say which year these dues are for.')
+        return cleaned
+
+
+class SuspendRegistrationForm(forms.Form):
+    reason = forms.CharField(
+        label='Reason (shown to the member)',
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+    )

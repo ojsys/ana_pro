@@ -20,12 +20,13 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q, Avg, F, Case, When, IntegerField
 from datetime import datetime, timedelta
 import logging
+import re
 
 from .models import (ParticipantRecord, AkilimoParticipant, DashboardMetrics,
                     DataSyncLog, APIConfiguration, UserProfile, PartnerOrganization, Membership, MembershipPricing)
 from .forms import CustomUserCreationForm, CustomAuthenticationForm, UserProfileForm
 from .services import AkilimoDataService
-from .decorators import require_active_subscription
+from .decorators import require_active_subscription, registration_manager_required
 from conference.models import Conference, Registration as ConferenceRegistration, AbstractSubmission
 
 logger = logging.getLogger(__name__)
@@ -1367,11 +1368,7 @@ def verify_payment(request):
             return redirect('dashboard:home')
 
         data = verification_response.get('data') or {}
-        # Paystack reports the amount in kobo; it must cover what we charged.
-        paid_enough = (
-            data.get('currency', 'NGN') == payment.currency
-            and int(data.get('amount') or 0) >= int(payment.amount * 100)
-        )
+        paid_enough = payment.is_covered_by_gateway(data)
         if verification_response.get('status') and data.get('status') == 'success' and not paid_enough:
             payment.status = 'failed'
             payment.gateway_response = data
@@ -2257,3 +2254,228 @@ class SetPasswordView(PasswordResetConfirmView):
     def form_valid(self, form):
         messages.success(self.request, 'Your password has been set. You can now sign in with your email address.')
         return super().form_valid(form)
+
+
+# ─── Registration management (staff) ─────────────────────────────────────────
+
+def _registration_filters():
+    """The portal's filters, in display order: key, label, icon, membership query."""
+    from .membership_service import has_payment_to_review
+
+    year = timezone.now().year
+    dues_paid = Q(annual_dues_paid_for_year=year)
+    return [
+        ('review', 'Payments to review', 'pending_actions', has_payment_to_review()),
+        ('registration', 'Registration fee due', 'how_to_reg', Q(registration_paid=False, access_suspended=False)),
+        ('dues', f'{year} dues outstanding', 'event_busy', Q(registration_paid=True, access_suspended=False) & ~dues_paid),
+        ('active', 'Active', 'verified', Q(registration_paid=True, access_suspended=False) & dues_paid),
+        ('suspended', 'Suspended', 'block', Q(access_suspended=True)),
+    ]
+
+
+@registration_manager_required
+def registration_list(request):
+    """Staff overview of membership registrations, opening on the payments waiting for review."""
+    from .membership_service import registrations, open_payments_to_review
+
+    filters = _registration_filters()
+    selected = request.GET.get('status')
+    if selected not in [key for key, *_ in filters] + ['all']:
+        selected = 'review'
+
+    tabs = [
+        {'key': key, 'label': label, 'icon': icon, 'count': registrations().filter(query).count()}
+        for key, label, icon, query in filters
+    ]
+    queryset = registrations()
+    for key, _, _, query in filters:
+        if key == selected:
+            queryset = queryset.filter(query)
+
+    # Drop anything but name/email/reference characters so pasted text can't trip MySQL collation errors.
+    search = ' '.join(re.sub(r"[^\w'@.+\- ]", ' ', request.GET.get('q', '')).split())
+    for word in search.split():
+        queryset = queryset.filter(
+            Q(member__first_name__icontains=word) | Q(member__last_name__icontains=word)
+            | Q(member__email__icontains=word) | Q(member__username__icontains=word)
+            | Q(member__profile__partner_organization__name__icontains=word)
+            | Q(member__profile__partner_organization__userprofile__user__email__icontains=word)
+            | Q(payments__paystack_reference__icontains=word)
+        )
+    queryset = queryset.distinct().select_related(
+        'member__profile__partner_organization__membership_category'
+    ).order_by('-created_at')
+
+    page = Paginator(queryset, 25).get_page(request.GET.get('page'))
+    for membership in page:
+        membership.payments_to_review = list(open_payments_to_review().filter(membership=membership))
+
+    return render(request, 'dashboard/registrations/list.html', {
+        'tabs': tabs,
+        'selected': selected,
+        'search': search,
+        'page': page,
+        'all_count': registrations().count(),
+    })
+
+
+@registration_manager_required
+def registration_detail(request, pk):
+    """One registration: who it is, what they can access, and their payments to settle."""
+    from .forms import ApprovePaymentForm, ClosePaymentForm, RecordPaymentForm, SuspendRegistrationForm
+    from .membership_service import (
+        REVIEWABLE_STATUSES, approval_problem, get_billing_organization, get_membership_fee,
+        registrations, set_registration_suspended,
+    )
+    from .models import Payment
+
+    membership = get_object_or_404(registrations().select_related('member__profile'), pk=pk)
+    member = membership.member
+    record_form = RecordPaymentForm(initial=_record_payment_initial(membership))
+    show_record_form = False
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action in ('check', 'approve', 'close', 'resend'):
+            payment = get_object_or_404(Payment, pk=request.POST.get('payment_id'), membership=membership)
+            _review_payment(request, action, payment)
+            return redirect('dashboard:registration_detail', pk=pk)
+        if action == 'record':
+            record_form = RecordPaymentForm(request.POST)
+            if record_form.is_valid() and _record_payment(request, membership, record_form):
+                return redirect('dashboard:registration_detail', pk=pk)
+            show_record_form = True
+        elif action in ('suspend', 'restore'):
+            form = SuspendRegistrationForm(request.POST)
+            if action == 'restore':
+                set_registration_suspended(membership, False)
+                logger.info(f"{request.user.username} restored access for {member.email}")
+                messages.success(request, f'Access restored for {member.get_full_name() or member.username}.')
+            elif form.is_valid():
+                set_registration_suspended(membership, True, form.cleaned_data['reason'])
+                logger.info(f"{request.user.username} suspended access for {member.email}")
+                messages.warning(request, f'Access suspended for {member.get_full_name() or member.username}.')
+            else:
+                messages.error(request, 'Please give a reason for suspending this registration.')
+            return redirect('dashboard:registration_detail', pk=pk)
+
+    payments = list(membership.payments.select_related('reviewed_by'))
+    for payment in payments:
+        payment.can_review = payment.status in REVIEWABLE_STATUSES
+        payment.problem = approval_problem(payment) if payment.can_review else None
+        payment.approve_form = ApprovePaymentForm(
+            initial={'payment_method': payment.payment_method}, prefix=f'payment-{payment.pk}',
+        )
+        payment.close_form = ClosePaymentForm(prefix=f'payment-{payment.pk}')
+
+    organization = get_billing_organization(member)
+    year = timezone.now().year
+    return render(request, 'dashboard/registrations/detail.html', {
+        'membership': membership,
+        'member': member,
+        'profile': getattr(member, 'profile', None),
+        'organization': organization,
+        'colleagues': organization.member_profiles().exclude(user=member) if organization else [],
+        'payments': payments,
+        'record_form': record_form,
+        'show_record_form': show_record_form,
+        'suspend_form': SuspendRegistrationForm(),
+        'year': year,
+        'dues_paid': membership.annual_dues_paid_for_year == year,
+        'registration_fee': get_membership_fee(member, 'registration'),
+        'annual_dues': get_membership_fee(member, 'annual_dues'),
+    })
+
+
+def _record_payment_initial(membership):
+    """Pre-fill the offline payment form with whatever this registration owes next."""
+    from .membership_service import get_membership_fee
+
+    purpose = 'annual_dues' if membership.registration_paid else 'registration'
+    fee = get_membership_fee(membership.member, purpose)
+    return {
+        'payment_purpose': purpose,
+        'subscription_year': timezone.now().year,
+        'amount': fee.price if fee and fee.price else None,
+        'payment_method': 'bank_transfer',
+    }
+
+
+def _review_payment(request, action, payment):
+    """Run one staff action on a payment and tell them how it went."""
+    from .emails import send_payment_emails
+    from .forms import ApprovePaymentForm, ClosePaymentForm
+    from .membership_service import (
+        PaymentReviewError, approve_payment, check_payment_with_paystack, close_payment,
+    )
+    from .models import Payment
+
+    prefix = f'payment-{payment.pk}'
+    try:
+        if action == 'check':
+            settled, outcome = check_payment_with_paystack(payment, request.user)
+            if settled:
+                _report_settled(request, payment, outcome)
+            else:
+                messages.warning(request, outcome)
+        elif action == 'approve':
+            form = ApprovePaymentForm(request.POST, prefix=prefix)
+            if not form.is_valid():
+                messages.error(request, 'Please add the proof of payment and choose how it was paid.')
+                return
+            approve_payment(payment, request.user, form.cleaned_data['note'], form.cleaned_data['payment_method'])
+            _report_settled(request, payment, 'Payment approved.')
+        elif action == 'close':
+            form = ClosePaymentForm(request.POST, prefix=prefix)
+            if not form.is_valid():
+                messages.error(request, 'Please say why this payment is being closed.')
+                return
+            close_payment(payment, request.user, form.cleaned_data['note'])
+            messages.info(request, 'Payment closed as not paid. The member has not been notified.')
+        elif action == 'resend':
+            if payment.status != 'successful':
+                messages.error(request, 'Only successful payments have a receipt.')
+                return
+            Payment.objects.filter(pk=payment.pk).update(receipt_email_sent_at=None)
+            if send_payment_emails(payment.pk):
+                messages.success(request, f'Receipt sent to {payment.membership.member.email}.')
+            else:
+                messages.error(request, 'The receipt could not be sent. Check the email settings and logs.')
+    except PaymentReviewError as error:
+        messages.error(request, str(error))
+
+
+def _report_settled(request, payment, headline):
+    """Say what the member can now do, since a registration fee alone doesn't unlock the dashboard."""
+    payment.refresh_from_db()
+    membership = Membership.objects.get(pk=payment.membership_id)
+    name = membership.member.get_full_name() or membership.member.username
+    if membership.has_active_subscription:
+        messages.success(request, f'{headline} {name} now has full access.')
+    else:
+        messages.success(
+            request,
+            f'{headline} {name} still needs {timezone.now().year} annual dues settled before the dashboard unlocks.'
+        )
+    if not payment.receipt_email_sent_at:
+        messages.warning(request, 'The confirmation email could not be sent. You can resend it from the payment.')
+
+
+def _record_payment(request, membership, form):
+    """Add a payment made outside Paystack, such as a bank transfer. Returns whether it was saved."""
+    from .membership_service import PaymentReviewError, record_offline_payment
+
+    try:
+        payment = record_offline_payment(
+            membership, request.user,
+            purpose=form.cleaned_data['payment_purpose'],
+            year=form.cleaned_data['subscription_year'],
+            amount=form.cleaned_data['amount'],
+            method=form.cleaned_data['payment_method'],
+            note=form.cleaned_data['note'],
+        )
+    except PaymentReviewError as error:
+        messages.error(request, str(error))
+        return False
+    _report_settled(request, payment, 'Payment recorded.')
+    return True

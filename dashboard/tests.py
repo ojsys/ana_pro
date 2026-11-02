@@ -3,11 +3,12 @@ from datetime import date
 from decimal import Decimal
 from unittest import mock
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import MembershipType, PartnerOrganization, Payment, Sector
+from .models import Membership, MembershipType, PartnerOrganization, Payment, Sector
 
 
 def set_paid_mode():
@@ -372,3 +373,234 @@ class MemberInvitationEmailTests(TestCase):
         self.assertFalse(response.context['new_member_link']['emailed'])
         self.assertContains(response, "couldn't email bola@example.com")
         self.assertContains(response, response.context['new_member_link']['link'])
+
+
+class RegistrationPortalTests(TestCase):
+
+    def setUp(self):
+        set_paid_mode()
+        self.staff = User.objects.create_user('staff', 'staff@example.com', 'pw', is_staff=True)
+        self.staff.user_permissions.add(Permission.objects.get(codename='change_payment'))
+        self.client.force_login(self.staff)
+
+        sme = MembershipType.objects.get(code='sme')
+        sme.registration_fee = Decimal('30000')
+        sme.annual_dues = Decimal('15000')
+        sme.save()
+        self.org = PartnerOrganization.objects.create(name='Cassava Growers', code='CG', membership_category=sme)
+        self.admin = self.make_member('ada@example.com', is_partner_admin=True)
+        self.colleague = self.make_member('bola@example.com', is_partner_admin=False)
+        self.membership = self.admin.membership
+
+    def make_member(self, email, is_partner_admin):
+        user = User.objects.create_user(email, email, 'pw', first_name=email.split('@')[0].title())
+        user.profile.partner_organization = self.org
+        user.profile.is_partner_admin = is_partner_admin
+        user.profile.save()
+        return user
+
+    def pending(self, purpose='registration', status='pending', **extra):
+        return Payment.objects.create(membership=self.membership, amount=Decimal('30000'), payment_purpose=purpose,
+                                      status=status, paystack_reference=f'ANA-{Payment.objects.count()}', **extra)
+
+    def act(self, action, payment=None, **data):
+        if payment:
+            prefix = f'payment-{payment.pk}-'
+            data = {'payment_id': payment.pk, **{prefix + key: value for key, value in data.items()}}
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.detail_url(), {'action': action, **data}, follow=True)
+
+    def detail_url(self):
+        return reverse('dashboard:registration_detail', args=[self.membership.pk])
+
+    def listed(self, **params):
+        response = self.client.get(reverse('dashboard:registration_list'), params)
+        return [membership.member for membership in response.context['page']]
+
+    def test_needs_staff_with_payment_permission(self):
+        url = reverse('dashboard:registration_list')
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+        content_staff = User.objects.create_user('editor', 'editor@example.com', 'pw', is_staff=True)
+        self.client.force_login(content_staff)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(self.detail_url(), {'action': 'restore'}).status_code, 403)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_lists_one_row_per_registration(self):
+        self.pending()
+        self.assertEqual(self.listed(status='all'), [self.admin])
+
+    def test_queue_opens_on_payments_to_review(self):
+        self.assertEqual(self.listed(), [])
+        self.pending()
+        self.assertEqual(self.listed(), [self.admin])
+
+    def test_queue_skips_payments_with_nothing_left_to_settle(self):
+        self.pending()
+        Membership.objects.filter(pk=self.membership.pk).update(
+            registration_paid=True, annual_dues_paid_for_year=date.today().year)
+        self.pending('annual_dues', subscription_year=date.today().year)
+        self.assertEqual(self.listed(), [])
+
+    def test_queue_keeps_dues_when_none_have_been_paid(self):
+        Membership.objects.filter(pk=self.membership.pk).update(registration_paid=True)
+        self.pending('annual_dues', subscription_year=date.today().year)
+        self.assertEqual(self.listed(), [self.admin])
+
+    def test_search_finds_a_registration_by_colleague_or_reference(self):
+        payment = self.pending()
+        self.assertEqual(self.listed(status='all', q='bola@example'), [self.admin])
+        self.assertEqual(self.listed(status='all', q=payment.paystack_reference), [self.admin])
+        self.assertEqual(self.listed(status='all', q='nobody'), [])
+
+    def test_approving_registration_settles_the_organization_and_emails_receipt(self):
+        payment = self.pending()
+        response = self.act('approve', payment, payment_method='bank_transfer', note='Ref 123 on statement')
+        self.assertContains(response, 'annual dues settled before the dashboard unlocks')
+
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'successful')
+        self.assertEqual(payment.payment_method, 'bank_transfer')
+        self.assertEqual(payment.reviewed_by, self.staff)
+        self.assertEqual(payment.review_note, 'Ref 123 on statement')
+        self.assertIsNotNone(payment.paid_at)
+        self.assertTrue(Membership.objects.get(member=self.admin).registration_paid)
+        self.assertTrue(Membership.objects.get(member=self.colleague).registration_paid)
+        self.assertEqual({m.to[0] for m in mail.outbox}, {'ada@example.com'})
+        self.assertIn('receipt', ' '.join(m.subject for m in mail.outbox).lower())
+
+    def test_approving_dues_unlocks_access(self):
+        Membership.objects.filter(pk=self.membership.pk).update(registration_paid=True)
+        payment = self.pending('annual_dues', subscription_year=date.today().year)
+        response = self.act('approve', payment, payment_method='paystack', note='Seen on the Paystack dashboard')
+        self.assertContains(response, 'now has full access')
+        self.assertTrue(Membership.objects.get(member=self.admin).has_active_subscription)
+        self.assertTrue(Membership.objects.get(member=self.colleague).has_active_subscription)
+
+        # The point of approving: the member gets into their account.
+        self.client.force_login(self.colleague)
+        self.assertEqual(self.client.get(reverse('dashboard:home')).status_code, 200)
+
+    def test_approval_needs_proof(self):
+        payment = self.pending()
+        self.act('approve', payment, payment_method='bank_transfer', note='')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'pending')
+
+    def test_a_settled_payment_cannot_be_approved_again(self):
+        payment = self.pending()
+        self.act('approve', payment, payment_method='bank_transfer', note='First')
+        response = self.act('approve', payment, payment_method='card', note='Second')
+        self.assertContains(response, 'already successful')
+        payment.refresh_from_db()
+        self.assertEqual(payment.review_note, 'First')
+
+    def test_approving_old_dues_cannot_take_away_newer_dues(self):
+        year = date.today().year
+        Membership.objects.filter(pk=self.membership.pk).update(
+            registration_paid=True, annual_dues_paid_for_year=year,
+            subscription_start_date=date(year, 1, 1), subscription_end_date=date(year, 12, 31))
+        payment = self.pending('annual_dues', subscription_year=year - 1)
+        self.act('approve', payment, payment_method='bank_transfer', note='Old transfer')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'pending')
+        self.assertTrue(Membership.objects.get(pk=self.membership.pk).has_active_subscription)
+
+    def test_failed_payment_can_be_approved(self):
+        # The Paystack callback marks payments failed when Paystack can't be reached.
+        payment = self.pending(status='failed')
+        self.act('approve', payment, payment_method='paystack', note='Seen on the Paystack dashboard')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'successful')
+
+    def test_closing_a_payment_takes_it_off_the_queue_without_granting_anything(self):
+        payment = self.pending()
+        self.act('close', payment, note='Checkout abandoned')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'failed')
+        self.assertEqual(payment.reviewed_by, self.staff)
+        self.assertEqual(self.listed(), [])
+        self.assertFalse(Membership.objects.get(pk=self.membership.pk).registration_paid)
+        self.assertEqual(mail.outbox, [])
+
+    def check_with_paystack(self, payment, response):
+        with mock.patch('dashboard.paystack_service.PaystackService.verify_transaction', return_value=response):
+            return self.act('check', payment)
+
+    def test_paystack_check_settles_a_confirmed_payment(self):
+        payment = self.pending()
+        data = {'status': 'success', 'amount': 3000000, 'currency': 'NGN'}
+        self.check_with_paystack(payment, {'status': True, 'data': data})
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 'successful')
+        self.assertEqual(payment.gateway_response, data)
+        self.assertEqual(payment.review_note, 'Confirmed with Paystack.')
+        self.assertTrue(Membership.objects.get(pk=self.membership.pk).registration_paid)
+
+    def test_paystack_check_changes_nothing_unless_the_full_amount_arrived(self):
+        responses = [
+            {'status': False, 'message': 'Connection error'},
+            {'status': True, 'data': {'status': 'abandoned', 'amount': 3000000, 'currency': 'NGN'}},
+            {'status': True, 'data': {'status': 'success', 'amount': 100, 'currency': 'NGN'}},
+        ]
+        payment = self.pending()
+        for response in responses:
+            self.check_with_paystack(payment, response)
+            payment.refresh_from_db()
+            self.assertEqual(payment.status, 'pending')
+        self.assertFalse(Membership.objects.get(pk=self.membership.pk).registration_paid)
+
+    def test_recording_an_offline_payment(self):
+        self.act('record', payment_purpose='registration', subscription_year='', amount='30000',
+                 payment_method='bank_transfer', note='Teller 991')
+        payment = self.membership.payments.get()
+        self.assertEqual(payment.status, 'successful')
+        self.assertEqual(payment.reviewed_by, self.staff)
+        self.assertIsNone(payment.subscription_year)
+        self.assertTrue(Membership.objects.get(member=self.colleague).registration_paid)
+        self.assertTrue(mail.outbox)
+
+    def test_recording_is_refused_when_already_settled_and_saves_nothing(self):
+        Membership.objects.filter(pk=self.membership.pk).update(registration_paid=True)
+        response = self.act('record', payment_purpose='registration', subscription_year='', amount='30000',
+                            payment_method='bank_transfer', note='Teller 991')
+        self.assertContains(response, 'already settled')
+        self.assertFalse(self.membership.payments.exists())
+
+    def test_dues_cannot_be_recorded_before_the_registration_fee(self):
+        self.act('record', payment_purpose='annual_dues', subscription_year=date.today().year, amount='15000',
+                 payment_method='bank_transfer', note='Teller 991')
+        self.assertFalse(self.membership.payments.exists())
+
+    def test_suspending_and_restoring_covers_the_organization(self):
+        self.act('suspend', reason='Under investigation')
+        colleague = Membership.objects.get(member=self.colleague)
+        self.assertTrue(colleague.access_suspended)
+        self.assertEqual(colleague.access_suspended_reason, 'Under investigation')
+        self.assertEqual(self.listed(status='suspended'), [self.admin])
+
+        self.act('restore')
+        self.assertFalse(Membership.objects.get(member=self.colleague).access_suspended)
+        self.assertFalse(Membership.objects.get(member=self.admin).access_suspended)
+
+    def test_resending_a_receipt(self):
+        payment = self.pending()
+        self.act('approve', payment, payment_method='bank_transfer', note='Ref 123')
+        mail.outbox.clear()
+        self.act('resend', payment)
+        self.assertTrue(mail.outbox)
+
+    def test_detail_page_renders_each_kind_of_payment(self):
+        self.pending()
+        self.pending(status='failed')
+        self.pending('annual_dues', subscription_year=date.today().year)
+        response = self.client.get(self.detail_url())
+        self.assertContains(response, 'Check with Paystack')
+        self.assertContains(response, 'Cassava Growers')
+        self.assertContains(response, 'bola@example.com')

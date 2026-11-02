@@ -39,6 +39,10 @@ urlpatterns = [
     path('payment/verify/', views.verify_payment, name='verify_payment'),
     # path('payment/mock/<uuid:payment_id>/', views.mock_payment_page, name='mock_payment'),
     
+    # Registration management (staff)
+    path('registrations/', views.registration_list, name='registration_list'),
+    path('registrations/<int:pk>/', views.registration_detail, name='registration_detail'),
+
     # Debug URLs (commented out - functions need to be implemented)
     # path('test/', views.test_buttons, name='test_buttons'),
     # path('simple-test/', views.simple_test, name='simple_test'),

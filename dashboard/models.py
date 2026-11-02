@@ -876,6 +876,17 @@ class Membership(models.Model):
             return "No Active Subscription"
 
     @property
+    def registration_stage(self):
+        """Where this registration has got to, for the staff registration portal."""
+        if self.access_suspended:
+            return {'label': 'Suspended', 'color': 'danger'}
+        if not self.registration_paid:
+            return {'label': 'Registration fee due', 'color': 'warning text-dark'}
+        if self.annual_dues_paid_for_year != timezone.now().year:
+            return {'label': 'Annual dues due', 'color': 'warning text-dark'}
+        return {'label': 'Active', 'color': 'success'}
+
+    @property
     def days_until_expiry(self):
         """Calculate days until subscription expires"""
         from datetime import date
@@ -985,6 +996,14 @@ class Payment(models.Model):
         help_text="When the payer was emailed their receipt (set once, so it is only sent once)."
     )
 
+    # Staff review, for payments settled or closed from the registration portal
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_payments',
+        help_text="Staff member who approved or closed this payment."
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, help_text="Proof of payment, or why the payment was closed.")
+
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1016,6 +1035,13 @@ class Payment(models.Model):
     def formatted_amount(self):
         """Return formatted amount with currency"""
         return f"₦{self.amount:,.2f}"
+
+    def is_covered_by_gateway(self, data):
+        """Paystack reports the amount in kobo; it must cover what we charged."""
+        return (
+            data.get('currency', 'NGN') == self.currency
+            and int(data.get('amount') or 0) >= int(self.amount * 100)
+        )
 
 
 @receiver(post_save, sender=User)

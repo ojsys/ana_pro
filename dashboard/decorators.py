@@ -5,6 +5,7 @@ from functools import wraps
 from django.shortcuts import redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 
 
 def get_payment_bypass_setting():
@@ -188,6 +189,23 @@ def admin_or_subscription_required(view_func):
             )
             return redirect('dashboard:renewal')
 
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
+def registration_manager_required(view_func):
+    """
+    Decorator for the registration portal, where staff can mark a payment as paid.
+
+    Being staff isn't enough on its own, since staff accounts may only edit site
+    content: they also need the "Can change payment" permission. Superusers have it.
+    """
+    @wraps(view_func)
+    @login_required
+    def wrapper(request, *args, **kwargs):
+        if not (request.user.is_staff and request.user.has_perm('dashboard.change_payment')):
+            raise PermissionDenied
         return view_func(request, *args, **kwargs)
 
     return wrapper

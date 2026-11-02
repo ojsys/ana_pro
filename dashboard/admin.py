@@ -963,7 +963,8 @@ class PaymentAdmin(ImportExportModelAdmin):
     ]
     list_filter = ['payment_purpose', 'payment_method', 'status', 'currency', 'subscription_year', 'paid_at', 'created_at']
     search_fields = ['payment_id', 'paystack_reference', 'membership__member__username', 'membership__member__email']
-    readonly_fields = ['payment_id', 'created_at', 'updated_at', 'paid_at', 'receipt_email_sent_at']
+    readonly_fields = ['payment_id', 'created_at', 'updated_at', 'paid_at', 'receipt_email_sent_at',
+                       'reviewed_by', 'reviewed_at', 'review_note']
     date_hierarchy = 'created_at'
     actions = ['resend_receipt_email']
 
@@ -977,6 +978,9 @@ class PaymentAdmin(ImportExportModelAdmin):
         }),
         ('Transaction Details', {
             'fields': ('description', 'paid_at', 'receipt_email_sent_at')
+        }),
+        ('Staff Review', {
+            'fields': ('reviewed_by', 'reviewed_at', 'review_note')
         }),
         ('Metadata', {
             'fields': ('payment_id', 'created_at', 'updated_at'),
