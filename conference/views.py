@@ -12,6 +12,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse, Http404, HttpResponse, FileResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
+from django import forms
 from django.conf import settings
 
 from django.core import signing
@@ -21,14 +22,14 @@ from django.db.models import F, Q
 from .models import (
     Conference, Speaker, AbstractSubmission, AbstractThematicArea,
     RegistrationCategory, Registration, ProgramDay, Sponsor, KeyMessage,
-    ContentBlock, Exhibitor, ExhibitorPackage, ExhibitorShowcase,
+    ContentBlock, ContentImage, Exhibitor, ExhibitorPackage, ExhibitorShowcase,
     PaymentVerifier, AccreditationOfficer, AbstractReviewer, ATTENDANCE_TOKEN_SALT,
 )
 from .forms import (
     AbstractSubmissionForm, RegistrationForm, StakeholderRegistrationForm,
     ExhibitorRegistrationForm, ExhibitorShowcaseForm,
 )
-from .report_content import COUNTRIES, MARKETPLACE_AREAS, TALKS
+from .report_content import MARKETPLACE_AREAS, TALKS
 from dashboard.paystack_service import PaystackService
 from website.gallery import gallery_collage
 
@@ -91,7 +92,6 @@ class ConferenceReportView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['conference'] = get_active_conference()
-        context['countries'] = COUNTRIES
         context['talks'] = TALKS
         context['marketplace_areas'] = MARKETPLACE_AREAS
         context['gallery'] = gallery_collage()
@@ -1566,6 +1566,28 @@ def save_content_block(request):
     except (json.JSONDecodeError, Exception) as exc:
         logger.error('Content block save error: %s', exc)
         return JsonResponse({'error': str(exc)}, status=500)
+
+
+class ContentImageForm(forms.ModelForm):
+    class Meta:
+        model = ContentImage
+        fields = ['key', 'image']
+
+
+@staff_member_required
+@require_POST
+def save_content_photo(request):
+    """Replace a photo from the page itself. Staff only."""
+    current = ContentImage.objects.filter(key=request.POST.get('key', '')).first()
+    form = ContentImageForm(request.POST, request.FILES, instance=current)
+    if 'image' not in request.FILES or not form.is_valid():
+        errors = [e for field in form.errors.values() for e in field] or ['Choose a photo to upload.']
+        return JsonResponse({'error': ' '.join(errors)}, status=400)
+    photo = form.save(commit=False)
+    photo.description = ''  # the old description no longer fits
+    photo.updated_by = request.user
+    photo.save()
+    return JsonResponse({'success': True, 'url': photo.image.url})
 
 
 # ─── Category fee API (for dynamic price display on registration form) ─────────

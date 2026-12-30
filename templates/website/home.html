@@ -1,5 +1,5 @@
 {% extends 'website/base.html' %}
-{% load static humanize %}
+{% load static humanize content_editor %}
 
 {% block title %}{{ site_settings.site_title|default:"AKILIMO Nigeria Association" }} - {{ site_settings.site_tagline|default:"Advancing Cassava Production Through Innovation" }}{% endblock %}
 
@@ -553,9 +553,9 @@
     <section class="section-padding">
         <div class="container">
             <div class="section-head" data-aos="fade-up">
-                <span class="section-badge">Gallery</span>
-                <h2 class="section-title">Moments We Shared</h2>
-                <p class="section-subtitle">Photographs from our conference, training events and field activities</p>
+                <span class="section-badge">{% editable "home.gallery_badge" "Gallery" %}</span>
+                <h2 class="section-title">{% editable "home.gallery_title" "Moments We Shared" %}</h2>
+                <p class="section-subtitle">{% editable "home.gallery_text" "Photographs from our conference, training events and field activities" %}</p>
             </div>
             {% include 'gallery/_collage.html' %}
         </div>
@@ -704,6 +704,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'includes/_content_editor.html' %}
 <script>
 // Auto-refresh statistics from the API
 (function() {

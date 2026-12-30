@@ -1,7 +1,7 @@
 import os
 from io import BytesIO
 
-from PIL import Image, ImageOps
+from PIL import Image
 from django.core.files.base import ContentFile
 from django.db import models
 from django.contrib.auth.models import User
@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.utils import timezone
 from dashboard.models import PartnerOrganization
+from .images import prepare_photo
 
 
 class Page(models.Model):
@@ -817,9 +818,7 @@ class GalleryImage(models.Model):
         ('field', 'Training & field work'),
     ]
 
-    # Phone and camera originals are far larger than any screen needs, so
-    # uploads are capped at MAX_SIZE and collages load the THUMB_SIZE copy.
-    MAX_SIZE = (2000, 2000)
+    # Collages load this smaller copy.
     THUMB_SIZE = (900, 900)
 
     title = models.CharField(max_length=200, help_text="Image title or caption")
@@ -861,20 +860,10 @@ class GalleryImage(models.Model):
 
     def _prepare_upload(self):
         """Cap the size, apply the camera's rotation and build the thumbnail."""
-        self.image.open()
-        original = Image.open(self.image)
-        # iPhones produce MPO files, which are JPEGs with extra frames.
-        image_format = 'JPEG' if original.format in (None, 'MPO') else original.format
-        rotated = original.getexif().get(0x0112, 1) != 1
-        picture = ImageOps.exif_transpose(original)
-        oversized = picture.width > self.MAX_SIZE[0] or picture.height > self.MAX_SIZE[1]
         name = os.path.basename(self.image.name)
-
-        if oversized or rotated:
-            picture.thumbnail(self.MAX_SIZE, Image.Resampling.LANCZOS)
-            buffer = BytesIO()
-            picture.save(buffer, format=image_format, quality=88)
-            self.image = ContentFile(buffer.getvalue(), name=name)
+        prepared, picture = prepare_photo(self.image)
+        if prepared is not self.image:
+            self.image = prepared
 
         self.width, self.height = picture.size
 
@@ -886,7 +875,6 @@ class GalleryImage(models.Model):
         canvas.save(buffer, format='JPEG', quality=82, optimize=True, progressive=True)
         self.thumbnail = ContentFile(
             buffer.getvalue(), name=os.path.splitext(name)[0] + '.jpg')
-        self.image.seek(0)
 
     @property
     def thumb_url(self):
