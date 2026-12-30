@@ -5,12 +5,32 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+TABLE = 'conference_contentimage'
+
+
+def drop_unfinished_table(apps, schema_editor):
+    """
+    An earlier version of this migration failed on MySQL after creating its
+    table, which MySQL cannot roll back. Clear the empty leftover so that
+    running migrate again works.
+    """
+    connection = schema_editor.connection
+    if connection.vendor != 'mysql' or TABLE not in connection.introspection.table_names():
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(f'SELECT COUNT(*) FROM {TABLE}')
+        if cursor.fetchone()[0] == 0:
+            cursor.execute(f'DROP TABLE {TABLE}')
+
+
 def use_utf8mb4(apps, schema_editor):
     """Production's default charset may still be latin1, which a new table inherits (see 0014)."""
     if schema_editor.connection.vendor == 'mysql':
-        schema_editor.execute(
-            "ALTER TABLE conference_contentimage "
-            "CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+        # A plain cursor: schema_editor.execute() refuses to run inside
+        # the transaction Django wraps around RunPython on MySQL.
+        with schema_editor.connection.cursor() as cursor:
+            cursor.execute(
+                f'ALTER TABLE {TABLE} CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
 
 
 class Migration(migrations.Migration):
@@ -21,6 +41,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(drop_unfinished_table, migrations.RunPython.noop),
         migrations.CreateModel(
             name='ContentImage',
             fields=[
