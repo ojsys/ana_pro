@@ -1002,3 +1002,37 @@ class ContentBlock(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class ContentImage(models.Model):
+    """A photo staff have replaced from the page itself (see the editable_photo tag)."""
+    key = models.CharField(
+        max_length=200, unique=True,
+        help_text="Which photo on the page this replaces. Delete this entry to bring the original back.",
+    )
+    image = models.ImageField(upload_to='content/')
+    description = models.CharField(
+        max_length=250, blank=True,
+        help_text="What the photo shows, for people using screen readers.",
+    )
+    updated_by = models.ForeignKey(
+        get_user_model(), on_delete=models.SET_NULL, null=True, blank=True
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['key']
+        verbose_name = "Content Photo"
+        verbose_name_plural = "Content Photos"
+
+    def __str__(self):
+        return self.key
+
+    def save(self, *args, **kwargs):
+        from website.images import prepare_photo
+        # _committed is False only while a newly uploaded file awaits saving.
+        if self.image and not self.image._committed:
+            prepared, _ = prepare_photo(self.image)
+            if prepared is not self.image:
+                self.image = prepared
+        super().save(*args, **kwargs)

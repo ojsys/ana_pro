@@ -37,4 +37,5 @@ urlpatterns = [
     path('exhibitors/showcase/<uuid:token>/delete/<int:pk>/', views.exhibitor_showcase_delete, name='exhibitor_showcase_delete'),
     path('api/category-fee/<int:category_id>/', views.category_fee_api, name='category_fee_api'),
     path('content/save/', views.save_content_block, name='save_content'),
+    path('content/photo/', views.save_content_photo, name='save_content_photo'),
 ]

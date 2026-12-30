@@ -11,7 +11,7 @@ from .resources import RegistrationResource
 from .models import (
     Conference, SubTheme, Speaker, AbstractThematicArea, AbstractSubmission,
     RegistrationCategory, Registration, ProgramDay, ProgramSession, Sponsor,
-    KeyMessage, ContentBlock, LOCMember, ExhibitorPackage, Exhibitor,
+    KeyMessage, ContentBlock, ContentImage, LOCMember, ExhibitorPackage, Exhibitor,
     ExhibitorShowcase, PaymentVerifier, AccreditationOfficer, AbstractReviewer,
     SponsorshipPackage, SponsorshipBenefit, SponsorshipPackageBenefit,
 )
@@ -1135,6 +1135,27 @@ class ContentBlockAdmin(admin.ModelAdmin):
         from django.utils.html import strip_tags
         return strip_tags(obj.content)[:80]
     content_preview.short_description = "Content"
+
+    def save_model(self, request, obj, form, change):
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(ContentImage)
+class ContentImageAdmin(admin.ModelAdmin):
+    list_display = ['key', 'preview', 'description', 'updated_by', 'updated_at']
+    search_fields = ['key', 'description']
+    readonly_fields = ['preview', 'updated_by', 'updated_at']
+
+    @admin.display(description='Preview')
+    def preview(self, obj):
+        if not obj.image:
+            return '—'
+        return format_html('<img src="{}" style="height:60px;border-radius:4px;">', obj.image.url)
+
+    def save_model(self, request, obj, form, change):
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
 # ─── Sponsorship packages & benefits ──────────────────────────────────────────

@@ -5,10 +5,6 @@ These are the starting texts. Staff can change any of them on the page itself
 with "Edit Page"; saved edits are stored as ContentBlocks under each key.
 """
 
-COUNTRIES = [
-    'Nigeria', 'Ghana', 'Tanzania', 'DR Congo', 'Cameroon', 'Benin Republic', 'Canada',
-]
-
 TALKS = [
     {
         'key': 'report.talk_johnvents',

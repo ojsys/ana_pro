@@ -1,4 +1,5 @@
 {% extends 'website/base.html' %}
+{% load content_editor %}
 
 {% block title %}Photo Gallery - {{ site_settings.site_title|default:"AKILIMO Nigeria Association" }}{% endblock %}
 {% block meta_description %}Photographs from the AKILIMO International Conference, training events and field activities of the AKILIMO Nigeria Association.{% endblock %}
@@ -20,9 +21,9 @@
 {% block content %}
 <section class="hero-section">
     <div class="container text-center">
-        <h1 class="hero-title">Photo Gallery</h1>
-        <p class="hero-subtitle mx-auto" style="max-width: 640px;">The people, conversations and celebrations behind our work. Select any photograph to see it in full.</p>
-        <a href="{% url 'conference:report' %}" class="btn btn-outline-light"><i class="bi bi-journal-richtext me-2"></i>Read the conference report</a>
+        <h1 class="hero-title">{% editable "gallery.title" "Photo Gallery" %}</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 640px;">{% editable "gallery.text" "The people, conversations and celebrations behind our work. Select any photograph to see it in full." %}</p>
+        <a href="{% url 'conference:report' %}" class="btn btn-outline-light"><i class="bi bi-journal-richtext me-2"></i>{% editable "gallery.report_link" "Read the conference report" %}</a>
     </div>
 </section>
 
@@ -49,6 +50,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'includes/_content_editor.html' %}
 <script>
 document.querySelectorAll('.gx-filters button').forEach(function (button, _, buttons) {
     button.addEventListener('click', function () {

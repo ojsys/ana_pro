@@ -2,6 +2,7 @@ import shutil
 import tempfile
 from io import BytesIO
 
+from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -20,7 +21,7 @@ def photo(name='photo.jpg', size=(60, 40), orientation=None):
     return SimpleUploadedFile(name, buffer.getvalue(), 'image/jpeg')
 
 
-class GalleryTests(TestCase):
+class TempMediaTestCase(TestCase):
     def setUp(self):
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media)
@@ -28,6 +29,8 @@ class GalleryTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
 
+
+class GalleryTests(TempMediaTestCase):
     def add(self, count, **kwargs):
         return [GalleryImage.objects.create(title=f'Photo {i}', order=i, image=photo(f'p{i}.jpg'), **kwargs)
                 for i in range(count)]
@@ -79,3 +82,57 @@ class GalleryTests(TestCase):
         for name in ('website:home', 'website:gallery', 'conference:landing', 'conference:report'):
             with self.subTest(name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+
+class PageEditorTests(TempMediaTestCase):
+    PAGES = ('website:home', 'website:gallery', 'conference:report')
+
+    def setUp(self):
+        super().setUp()
+        self.staff = User.objects.create_user('editor', password='x', is_staff=True)
+        GalleryImage.objects.create(title='Any', image=photo('any.jpg'))
+
+    def replace_photo(self, **data):
+        return self.client.post(reverse('conference:save_content_photo'), {'key': 'akilimo-team', **data})
+
+    def test_editor_is_offered_to_staff_only(self):
+        for name in self.PAGES:
+            with self.subTest(name):
+                self.assertNotContains(self.client.get(reverse(name)), 'conf-editor-toggle')
+        self.client.force_login(self.staff)
+        for name in self.PAGES:
+            with self.subTest(name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, 'id="conf-editor-toggle"', count=1)
+                self.assertContains(response, 'data-editable-key')
+
+    def test_saved_text_is_shown_to_visitors(self):
+        self.client.force_login(self.staff)
+        self.client.post(reverse('conference:save_content'),
+                         {'key': 'gallery.title', 'content': 'Our photos'}, content_type='application/json')
+        self.client.logout()
+        self.assertContains(self.client.get(reverse('website:gallery')), 'Our photos</h1>')
+
+    def test_staff_can_replace_a_report_photo(self):
+        self.client.force_login(self.staff)
+        first = self.replace_photo(image=photo('one.jpg')).json()['url']
+        second = self.replace_photo(image=photo('two.jpg')).json()['url']
+        self.client.logout()
+        response = self.client.get(reverse('conference:report'))
+        self.assertContains(response, second)
+        self.assertNotContains(response, first)
+
+    def test_photo_upload_is_refused_for_visitors_and_bad_files(self):
+        self.assertEqual(self.replace_photo(image=photo()).status_code, 302)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.replace_photo().status_code, 400)
+        fake = SimpleUploadedFile('x.jpg', b'not a photo', 'image/jpeg')
+        self.assertEqual(self.replace_photo(image=fake).status_code, 400)
+
+    def test_report_uses_the_gallery_copy_of_its_photos(self):
+        url = reverse('conference:report')
+        self.assertContains(self.client.get(url), 'report-2026/akilimo-team.jpg')
+        copy = GalleryImage.objects.create(title='Team', image=photo('conference-2026-akilimo-team.jpg'))
+        response = self.client.get(url)
+        self.assertContains(response, f'src="{copy.image.url}"')
+        self.assertNotContains(response, 'report-2026/akilimo-team.jpg')

@@ -1,5 +1,5 @@
 {% extends 'conference/base.html' %}
-{% load static content_editor %}
+{% load content_editor %}
 
 {% block title %}Conference Report: AKILIMO’s First International Conference, Lagos 2026{% endblock %}
 
@@ -8,7 +8,7 @@
 <meta property="og:type" content="article">
 <meta property="og:title" content="AKILIMO’s First International Conference Advances Digital Agriculture in Africa">
 <meta property="og:description" content="The story, outcomes and photographs of two days in Lagos, 27–28 October 2026.">
-<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'conference/report-2026/conference-delegates.jpg' %}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% photo_url 'conference-delegates' %}">
 <meta name="twitter:card" content="summary_large_image">
 {% endblock %}
 
@@ -38,8 +38,7 @@
 .rp-turnout { display: grid; grid-template-columns: auto auto 1fr; gap: 2rem clamp(2rem, 6vw, 5rem); align-items: end; padding: clamp(2.5rem, 5vw, 4rem) 0 0; }
 .rp-big { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: clamp(3.4rem, 8vw, 6.2rem); line-height: 0.95; letter-spacing: -0.04em; color: var(--conf-green); }
 .rp-label { font-size: 0.95rem; color: #55625a; margin-top: 0.5rem; }
-.rp-countries { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; font-family: 'Poppins', sans-serif; font-weight: 600; font-size: clamp(1.05rem, 1.8vw, 1.35rem); line-height: 1.6; color: var(--conf-dark); }
-.rp-countries li:not(:last-child)::after { content: '/'; color: var(--conf-gold); margin: 0 0.6rem; }
+.rp-countries { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: clamp(1.05rem, 1.8vw, 1.35rem); line-height: 1.6; color: var(--conf-dark); }
 
 /* AKILIMO in numbers */
 .rp-journey { background: var(--conf-dark); color: rgba(255,255,255,0.78); }
@@ -124,7 +123,7 @@
 <section aria-label="Attendance">
     <div class="container">
         <figure class="rp-group">
-            <img src="{% static 'conference/report-2026/conference-delegates.jpg' %}" width="1100" height="734" alt="Delegates at the first AKILIMO International Conference in Lagos">
+            {% editable_photo "conference-delegates" alt="Delegates at the first AKILIMO International Conference in Lagos" lazy=False %}
         </figure>
         <div class="rp-turnout">
             <div>
@@ -136,7 +135,7 @@
                 <div class="rp-label">{% editable "report.day2_label" "participants on day two" %}</div>
             </div>
             <div>
-                <ul class="rp-countries">{% for country in countries %}<li>{{ country }}</li>{% endfor %}</ul>
+                <div class="rp-countries">{% editable "report.countries" "Nigeria / Ghana / Tanzania / DR Congo / Cameroon / Benin Republic / Canada" %}</div>
                 <div class="rp-label">{% editable "report.countries_label" "seven countries represented, including online participation" %}</div>
             </div>
         </div>
@@ -152,8 +151,8 @@
                 <p>{% editable "report.journey_p2" "ANA President Engr. Fawole Folorunso highlighted AKILIMO’s origins in the International Institute of Tropical Agriculture (IITA) and its growth through farmer networks and partnerships. The presentations by the Nigeria, Ghana and Tanzania associations reinforced the importance of locally led scaling." %}</p>
             </div>
             <figure class="col-lg-6">
-                <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/akilimo-team.jpg' %}" alt="Members of the AKILIMO team at the conference" loading="lazy">
-                <figcaption>Members of the AKILIMO team at the conference.</figcaption>
+                {% editable_photo "akilimo-team" alt="Members of the AKILIMO team at the conference" css="rp-photo" style="aspect-ratio:3/2;" %}
+                <figcaption>{% editable "report.caption_1" "Members of the AKILIMO team at the conference." %}</figcaption>
             </figure>
         </div>
     </div>
@@ -184,9 +183,9 @@
             </div>
             <div class="col-lg-7">
                 <div class="rp-trio">
-                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/akilimo-chatbot-presentation.jpg' %}" alt="A presenter showcases the AKILIMO AI chatbot" loading="lazy"><figcaption>Showcasing the AKILIMO AI chatbot.</figcaption></figure>
-                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/drone-innovation.jpg' %}" alt="Participants beside an agricultural drone display" loading="lazy"><figcaption>Agricultural drones on display.</figcaption></figure>
-                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/innovation-exhibitors.jpg' %}" alt="Exhibitors at the conference innovation display" loading="lazy"><figcaption>Exhibitors at the innovation display.</figcaption></figure>
+                    <figure>{% editable_photo "akilimo-chatbot-presentation" alt="A presenter showcases the AKILIMO AI chatbot" css="rp-photo" %}<figcaption>{% editable "report.caption_2" "Showcasing the AKILIMO AI chatbot." %}</figcaption></figure>
+                    <figure>{% editable_photo "drone-innovation" alt="Participants beside an agricultural drone display" css="rp-photo" %}<figcaption>{% editable "report.caption_3" "Agricultural drones on display." %}</figcaption></figure>
+                    <figure>{% editable_photo "innovation-exhibitors" alt="Exhibitors at the conference innovation display" css="rp-photo" %}<figcaption>{% editable "report.caption_4" "Exhibitors at the innovation display." %}</figcaption></figure>
                 </div>
             </div>
         </div>
@@ -212,8 +211,8 @@
             </div>
             <div class="col-lg-7">
                 <div class="rp-pair">
-                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/day-two-panel.jpg' %}" alt="Panellists on stage during the Day 2 industry and partnership programme" loading="lazy"><figcaption>Panellists in the Day 2 industry and partnership programme.</figcaption></figure>
-                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/research-dialogue.jpg' %}" alt="A participant contributes to the research presentation discussion" loading="lazy"><figcaption>A participant contributes to the research discussion.</figcaption></figure>
+                    <figure>{% editable_photo "day-two-panel" alt="Panellists on stage during the Day 2 industry and partnership programme" css="rp-photo" %}<figcaption>{% editable "report.caption_5" "Panellists in the Day 2 industry and partnership programme." %}</figcaption></figure>
+                    <figure>{% editable_photo "research-dialogue" alt="A participant contributes to the research presentation discussion" css="rp-photo" %}<figcaption>{% editable "report.caption_6" "A participant contributes to the research discussion." %}</figcaption></figure>
                 </div>
             </div>
         </div>
@@ -227,12 +226,12 @@
             <div class="col-lg-6"><p class="mb-0">{% editable "report.awards_text" "The awards ceremony celebrated individuals and institutions whose contributions have strengthened agronomic research, agricultural extension, entrepreneurship, women’s inclusion and the sustainability of AKILIMO." %}</p></div>
         </div>
         <figure class="rp-wide mb-3">
-            <img class="rp-photo" src="{% static 'conference/report-2026/recognition-ceremony.jpg' %}" alt="An award presentation during the conference recognition ceremony" loading="lazy">
-            <figcaption>An award presentation during the recognition ceremony.</figcaption>
+            {% editable_photo "recognition-ceremony" alt="An award presentation during the conference recognition ceremony" css="rp-photo" %}
+            <figcaption>{% editable "report.caption_7" "An award presentation during the recognition ceremony." %}</figcaption>
         </figure>
         <div class="rp-pair">
-            <figure><img class="rp-photo" src="{% static 'conference/report-2026/award-plaques.jpg' %}" alt="Award plaques presented at the conference" loading="lazy"><figcaption>Award plaques presented at the conference.</figcaption></figure>
-            <figure><img class="rp-photo" src="{% static 'conference/report-2026/johnvents-award.jpg' %}" alt="Presentation of an award to the Johnvents CEO" loading="lazy"><figcaption>Presentation of an award to the Johnvents CEO following his presentation.</figcaption></figure>
+            <figure>{% editable_photo "award-plaques" alt="Award plaques presented at the conference" css="rp-photo" %}<figcaption>{% editable "report.caption_8" "Award plaques presented at the conference." %}</figcaption></figure>
+            <figure>{% editable_photo "johnvents-award" alt="Presentation of an award to the Johnvents CEO" css="rp-photo" %}<figcaption>{% editable "report.caption_9" "Presentation of an award to the Johnvents CEO following his presentation." %}</figcaption></figure>
         </div>
     </div>
 </section>
@@ -242,11 +241,11 @@
         <div class="row g-5">
             <div class="col-lg-6">
                 <figure>
-                    <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/partnership-marketplace.jpg' %}" alt="Participants collaborate around a table during the Partnership Marketplace" loading="lazy">
+                    {% editable_photo "partnership-working-group" alt="Participants collaborate around a table during the Partnership Marketplace" css="rp-photo" style="aspect-ratio:3/2;" %}
                 </figure>
                 <figure class="mt-3">
-                    <img class="rp-photo" style="aspect-ratio:1.9;" src="{% static 'conference/report-2026/compiling-discussion-outcomes.jpg' %}" alt="Partners compare notes and compile discussion outcomes" loading="lazy">
-                    <figcaption>Participants collaborate and compile outcomes during the Partnership Marketplace.</figcaption>
+                    {% editable_photo "compiling-discussion-outcomes" alt="Partners compare notes and compile discussion outcomes" css="rp-photo" style="aspect-ratio:1.9;" %}
+                    <figcaption>{% editable "report.caption_10" "Participants collaborate and compile outcomes during the Partnership Marketplace." %}</figcaption>
                 </figure>
             </div>
             <div class="col-lg-6">
@@ -297,8 +296,8 @@
                 <p>{% editable "report.next_text" "Participants agreed to hold the international conference every two years, and the AKILIMO Ghana Association accepted to host the next edition in 2028. This decision strengthens collaboration between the Nigeria, Ghana and Tanzania associations and advances a shared commitment to sustainable agricultural transformation across Africa." %}</p>
             </div>
             <figure class="col-lg-6">
-                <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/ghana-country-engagement.jpg' %}" alt="Delegates from the AKILIMO Ghana Association seated on the conference stage" loading="lazy">
-                <figcaption>Delegates from the AKILIMO Ghana Association during country engagement.</figcaption>
+                {% editable_photo "ghana-country-engagement" alt="Delegates from the AKILIMO Ghana Association seated on the conference stage" css="rp-photo" style="aspect-ratio:3/2;" %}
+                <figcaption>{% editable "report.caption_11" "Delegates from the AKILIMO Ghana Association during country engagement." %}</figcaption>
             </figure>
         </div>
         <div class="rp-thanks">
