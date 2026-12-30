@@ -22,8 +22,7 @@ def gallery_collage():
     ``blocks`` holds complete blocks of ten tiles. With fewer than ten photos it
     is empty and ``images`` is shown as simple rows instead.
     """
-    active = GalleryImage.objects.filter(is_active=True)
-    images = list(active[:COLLAGE_SIZE])
+    images = list(GalleryImage.objects.filter(is_active=True)[:COLLAGE_SIZE])
     if not images:
         return None
 
@@ -31,7 +30,6 @@ def gallery_collage():
     return {
         'blocks': _arrange(images[:block_count * BLOCK_SIZE], block_count),
         'images': images,
-        'total': active.count(),
     }
 
 

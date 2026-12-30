@@ -55,7 +55,6 @@ class GalleryTests(TempMediaTestCase):
     def test_collage_uses_the_first_twenty_photos_once_each(self):
         images = self.add(23)
         gallery = gallery_collage()
-        self.assertEqual(gallery['total'], 23)
         self.assertEqual([''.join(a for a, _ in b) for b in gallery['blocks']], [ALL_TILES] * 2)
         shown = [p.pk for block in gallery['blocks'] for _, p in block]
         self.assertCountEqual(shown, [i.pk for i in images[:20]])
