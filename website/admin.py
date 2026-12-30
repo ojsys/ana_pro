@@ -611,15 +611,15 @@ class PageContentAdmin(admin.ModelAdmin):
 
 @admin.register(GalleryImage)
 class GalleryImageAdmin(admin.ModelAdmin):
-    list_display = ['title', 'image_preview', 'order', 'is_active', 'created_at']
-    list_filter = ['is_active']
-    list_editable = ['order', 'is_active']
+    list_display = ['title', 'image_preview', 'category', 'order', 'is_active', 'created_at']
+    list_filter = ['category', 'is_active']
+    list_editable = ['category', 'order', 'is_active']
     search_fields = ['title', 'description']
     readonly_fields = ['image_preview', 'created_at']
 
     def image_preview(self, obj):
         if obj.image:
-            return format_html('<img src="{}" style="height:60px;border-radius:4px;">', obj.image.url)
+            return format_html('<img src="{}" style="height:60px;border-radius:4px;">', obj.thumb_url)
         return '—'
     image_preview.short_description = 'Preview'
 

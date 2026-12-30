@@ -28,7 +28,9 @@ from .forms import (
     AbstractSubmissionForm, RegistrationForm, StakeholderRegistrationForm,
     ExhibitorRegistrationForm, ExhibitorShowcaseForm,
 )
+from .report_content import COUNTRIES, MARKETPLACE_AREAS, TALKS
 from dashboard.paystack_service import PaystackService
+from website.gallery import gallery_collage
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,23 @@ class ConferenceLandingView(TemplateView):
         context['stat_speakers'] = conference.stat_speakers()
         context['stat_sub_themes'] = conference.stat_sub_themes()
         context['stat_days'] = conference.stat_days()
+        context['gallery'] = gallery_collage()
+        return context
+
+
+# ─── Conference report ────────────────────────────────────────────────────────
+
+class ConferenceReportView(TemplateView):
+    """Outcome of the October 2026 conference: the story, the numbers, the photos."""
+    template_name = 'conference/report.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['conference'] = get_active_conference()
+        context['countries'] = COUNTRIES
+        context['talks'] = TALKS
+        context['marketplace_areas'] = MARKETPLACE_AREAS
+        context['gallery'] = gallery_collage()
         return context
 
 

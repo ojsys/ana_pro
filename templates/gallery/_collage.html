@@ -1,0 +1,16 @@
+{# Photo collage with a link to the full gallery. Expects `gallery` from website.gallery.gallery_collage(). #}
+{% include 'gallery/_assets.html' %}
+<div class="gx">
+    {% for block in gallery.blocks %}
+    <div class="gx-block">
+        {% for area, photo in block %}{% include 'gallery/_photo.html' %}{% endfor %}
+    </div>
+    {% empty %}
+    <div class="gx-rows">
+        {% for photo in gallery.images %}{% include 'gallery/_photo.html' %}{% endfor %}
+    </div>
+    {% endfor %}
+</div>
+<div class="gx-more">
+    <a href="{% url 'website:gallery' %}"><i class="bi bi-images"></i> View all {{ gallery.total }} photos</a>
+</div>

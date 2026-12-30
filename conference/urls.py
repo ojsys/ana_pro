@@ -5,6 +5,7 @@ app_name = 'conference'
 
 urlpatterns = [
     path('', views.ConferenceLandingView.as_view(), name='landing'),
+    path('report/', views.ConferenceReportView.as_view(), name='report'),
     path('speakers/', views.SpeakersView.as_view(), name='speakers'),
     path('abstract/submit/', views.AbstractSubmissionView.as_view(), name='abstract_submit'),
     path('abstract/submitted/', views.AbstractSuccessView.as_view(), name='abstract_success'),

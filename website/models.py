@@ -1,3 +1,8 @@
+import os
+from io import BytesIO
+
+from PIL import Image, ImageOps
+from django.core.files.base import ContentFile
 from django.db import models
 from django.contrib.auth.models import User
 from ckeditor.fields import RichTextField
@@ -796,13 +801,49 @@ class PageContent(models.Model):
 
 
 class GalleryImage(models.Model):
-    """Images for the homepage gallery section"""
+    """
+    The site-wide photo gallery.
+
+    One upload feeds every gallery: the collage on the homepage, the collage on
+    the conference pages and the full gallery page.
+    """
+    CATEGORY_CHOICES = [
+        ('opening', 'Opening & delegates'),
+        ('sessions', 'Presentations & panels'),
+        ('innovation', 'Innovation & exhibitions'),
+        ('awards', 'Awards & recognition'),
+        ('partnership', 'Partnership Marketplace'),
+        ('networking', 'Networking & community'),
+        ('field', 'Training & field work'),
+    ]
+
+    # Phone and camera originals are far larger than any screen needs, so
+    # uploads are capped at MAX_SIZE and collages load the THUMB_SIZE copy.
+    MAX_SIZE = (2000, 2000)
+    THUMB_SIZE = (900, 900)
+
     title = models.CharField(max_length=200, help_text="Image title or caption")
-    image = models.ImageField(upload_to='gallery/', help_text="Gallery image")
+    image = models.ImageField(
+        upload_to='gallery/',
+        help_text="Appears on the homepage, the conference pages and the full gallery. "
+                  "Large photos are resized automatically."
+    )
+    category = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, blank=True,
+        help_text="Used for the filter buttons on the full gallery page"
+    )
     description = models.TextField(blank=True, help_text="Optional description")
-    order = models.PositiveIntegerField(default=0, help_text="Display order (0 = first)")
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (0 = first). The first 20 appear in the homepage and conference collages."
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # Filled in automatically whenever a new file is uploaded.
+    thumbnail = models.ImageField(upload_to='gallery/thumbs/', blank=True, editable=False)
+    width = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    height = models.PositiveIntegerField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['order', '-created_at']
@@ -811,6 +852,55 @@ class GalleryImage(models.Model):
 
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        # _committed is False only while a newly uploaded file awaits saving.
+        if self.image and not self.image._committed:
+            self._prepare_upload()
+        super().save(*args, **kwargs)
+
+    def _prepare_upload(self):
+        """Cap the size, apply the camera's rotation and build the thumbnail."""
+        self.image.open()
+        original = Image.open(self.image)
+        # iPhones produce MPO files, which are JPEGs with extra frames.
+        image_format = 'JPEG' if original.format in (None, 'MPO') else original.format
+        rotated = original.getexif().get(0x0112, 1) != 1
+        picture = ImageOps.exif_transpose(original)
+        oversized = picture.width > self.MAX_SIZE[0] or picture.height > self.MAX_SIZE[1]
+        name = os.path.basename(self.image.name)
+
+        if oversized or rotated:
+            picture.thumbnail(self.MAX_SIZE, Image.Resampling.LANCZOS)
+            buffer = BytesIO()
+            picture.save(buffer, format=image_format, quality=88)
+            self.image = ContentFile(buffer.getvalue(), name=name)
+
+        self.width, self.height = picture.size
+
+        thumb = picture.convert('RGBA')
+        thumb.thumbnail(self.THUMB_SIZE, Image.Resampling.LANCZOS)
+        canvas = Image.new('RGB', thumb.size, 'white')
+        canvas.paste(thumb, mask=thumb.getchannel('A'))
+        buffer = BytesIO()
+        canvas.save(buffer, format='JPEG', quality=82, optimize=True, progressive=True)
+        self.thumbnail = ContentFile(
+            buffer.getvalue(), name=os.path.splitext(name)[0] + '.jpg')
+        self.image.seek(0)
+
+    @property
+    def thumb_url(self):
+        """Thumbnail, or the original for images uploaded before thumbnails existed."""
+        return self.thumbnail.url if self.thumbnail else self.image.url
+
+    @property
+    def aspect_ratio(self):
+        return self.width / self.height if self.width and self.height else 1.5
+
+    @property
+    def css_ratio(self):
+        """Aspect ratio for the gallery rows, limited so no photo becomes a sliver."""
+        return f'{min(max(self.aspect_ratio, 0.6), 2.6):.3f}'
 
 
 class SocialMediaLink(models.Model):
