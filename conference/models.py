@@ -210,6 +210,10 @@ class Conference(models.Model):
         return self.start_date > timezone.now().date()
 
     @property
+    def has_ended(self):
+        return self.end_date < timezone.now().date()
+
+    @property
     def is_ongoing(self):
         today = timezone.now().date()
         return self.start_date <= today <= self.end_date

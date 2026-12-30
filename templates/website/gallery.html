@@ -1,0 +1,62 @@
+{% extends 'website/base.html' %}
+
+{% block title %}Photo Gallery - {{ site_settings.site_title|default:"AKILIMO Nigeria Association" }}{% endblock %}
+{% block meta_description %}Photographs from the AKILIMO International Conference, training events and field activities of the AKILIMO Nigeria Association.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .gx-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 2rem; }
+    .gx-filters button {
+        border: 1px solid #cfe0cb; background: #fff; color: var(--ana-green);
+        border-radius: 50px; padding: 0.5rem 1.15rem; font-size: 0.88rem; font-weight: 600;
+        transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .gx-filters button:hover { border-color: var(--ana-green-mid); }
+    .gx-filters button[aria-pressed="true"] { background: var(--ana-green); border-color: var(--ana-green); color: #fff; }
+    .gx-filters button:focus-visible { outline: 3px solid var(--ana-gold); outline-offset: 2px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+    <div class="container text-center">
+        <h1 class="hero-title">Photo Gallery</h1>
+        <p class="hero-subtitle mx-auto" style="max-width: 640px;">The people, conversations and celebrations behind our work. Select any photograph to see it in full.</p>
+        <a href="{% url 'conference:report' %}" class="btn btn-outline-light"><i class="bi bi-journal-richtext me-2"></i>Read the conference report</a>
+    </div>
+</section>
+
+<section class="section-padding">
+    <div class="container-xl">
+        {% if images %}
+        {% if categories|length > 1 %}
+        <div class="gx-filters" role="group" aria-label="Filter photos">
+            <button type="button" data-filter="" aria-pressed="true">All photos</button>
+            {% for value, label in categories %}
+            <button type="button" data-filter="{{ value }}" aria-pressed="false">{{ label }}</button>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% include 'gallery/_assets.html' %}
+        <div class="gx gx-rows">
+            {% for photo in images %}{% include 'gallery/_photo.html' %}{% endfor %}
+        </div>
+        {% else %}
+        <p class="text-center text-muted py-5 mb-0">Photos will appear here soon.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.gx-filters button').forEach(function (button, _, buttons) {
+    button.addEventListener('click', function () {
+        buttons.forEach(function (other) { other.setAttribute('aria-pressed', other === button); });
+        document.querySelectorAll('.gx-photo').forEach(function (photo) {
+            photo.hidden = Boolean(button.dataset.filter) && photo.dataset.category !== button.dataset.filter;
+        });
+    });
+});
+</script>
+{% endblock %}

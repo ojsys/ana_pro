@@ -30,6 +30,7 @@ urlpatterns = [
     path('partners/<slug:slug>/', views.PartnerDetailView.as_view(), name='partner_detail'),
     path('team/', views.TeamView.as_view(), name='team'),
     path('contact/', views.ContactView.as_view(), name='contact'),
+    path('gallery/', views.GalleryView.as_view(), name='gallery'),
     path('faq/', views.FAQView.as_view(), name='faq'),
 
     # News and articles

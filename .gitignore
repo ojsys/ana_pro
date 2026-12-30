@@ -135,6 +135,8 @@ db.sqlite3-journal
 media/
 staticfiles/
 static/
+# ...but keep the conference report photos, which ship with the code
+!conference/static/
 
 # Local development files
 .DS_Store

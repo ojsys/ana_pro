@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AKILIMO International Conference 2026{% endblock %}</title>
+    {% block meta %}{% endblock %}
 
     {% if site_settings.favicon %}
     <link rel="icon" type="image/x-icon" href="{{ site_settings.favicon.url }}">
@@ -240,6 +241,7 @@
         <div class="collapse navbar-collapse" id="confNav">
             <ul class="navbar-nav ms-auto align-items-lg-center gap-1">
                 <li class="nav-item"><a class="nav-link {% block nav_home %}{% endblock %}" href="{% url 'conference:landing' %}">Home</a></li>
+                <li class="nav-item"><a class="nav-link {% block nav_report %}{% endblock %}" href="{% url 'conference:report' %}">Report</a></li>
                 <li class="nav-item"><a class="nav-link {% block nav_speakers %}{% endblock %}" href="{% url 'conference:speakers' %}">Speakers</a></li>
                 <li class="nav-item"><a class="nav-link {% block nav_program %}{% endblock %}" href="{% url 'conference:program' %}">Programme</a></li>
                 <li class="nav-item"><a class="nav-link {% block nav_exhibitors %}{% endblock %}" href="{% url 'conference:exhibitors' %}">Exhibitors</a></li>
@@ -283,6 +285,8 @@
             <div class="col-lg-2 col-6">
                 <h6>{% editable "base.footer_quicklinks" "Quick Links" %}</h6>
                 <a href="{% url 'conference:landing' %}">Home</a>
+                <a href="{% url 'conference:report' %}">Conference Report</a>
+                <a href="{% url 'website:gallery' %}">Photo Gallery</a>
                 <a href="{% url 'conference:speakers' %}">Speakers</a>
                 <a href="{% url 'conference:program' %}">Programme</a>
                 <a href="{% url 'conference:exhibitors' %}">Exhibitors</a>

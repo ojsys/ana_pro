@@ -1,5 +1,5 @@
 {% extends 'conference/base.html' %}
-{% load humanize content_editor %}
+{% load humanize static content_editor %}
 
 {% block title %}{{ conference.name }} — {{ conference.theme }}{% endblock %}
 
@@ -233,6 +233,11 @@
                     {% if conference.edition %}<div class="hero-meta-item"><i class="bi bi-award"></i> {{ conference.edition }} Edition</div>{% endif %}
                 </div>
                 <div class="hero-actions">
+                    {% if conference.has_ended %}
+                    <a href="{% url 'conference:report' %}" class="btn-hero-primary">
+                        <i class="bi bi-journal-richtext"></i> Read the Conference Report
+                    </a>
+                    {% endif %}
                     {% if conference.registration_open %}
                     <a href="{% url 'conference:register' %}" class="btn-hero-primary">
                         <i class="bi bi-ticket-perforated-fill"></i> Register Now
@@ -332,6 +337,37 @@
         </div>
     </div>
 </div>
+
+<!-- ── Report and gallery ───────────────────────────────────────────────────── -->
+{% if conference.has_ended %}
+<section style="padding:5rem 0;background:var(--conf-surface);">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-7">
+                <a href="{% url 'conference:report' %}"><img src="{% static 'conference/report-2026/conference-delegates.jpg' %}" alt="Delegates at the first AKILIMO International Conference in Lagos" style="width:100%;border-radius:18px;box-shadow:0 20px 50px rgba(13,27,15,0.2);" loading="lazy"></a>
+            </div>
+            <div class="col-lg-5">
+                <h2 class="section-title">{% editable "landing.report_title" "The conference in review" %}</h2>
+                <div class="section-divider gold" style="margin-left:0;"></div>
+                <p style="color:#555;line-height:1.8;margin-bottom:1.75rem;">{% editable "landing.report_text" "Delegates from seven countries met in Lagos to celebrate the AKILIMO journey, see digital innovation in action and agree on what comes next, including a second edition in Ghana in 2028." %}</p>
+                <a href="{% url 'conference:report' %}" class="btn-hero-primary">Read the full report <i class="bi bi-arrow-right"></i></a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% if gallery %}
+<section style="padding:5rem 0;background:#fff;" id="gallery">
+    <div class="container-xl">
+        <div class="text-center mb-5">
+            <span class="section-badge gold">Gallery</span>
+            <h2 class="section-title">{% editable "landing.gallery_title" "Conference moments" %}</h2>
+            <div class="section-divider gold"></div>
+        </div>
+        {% include 'gallery/_collage.html' %}
+    </div>
+</section>
+{% endif %}
 
 <!-- ── About ─────────────────────────────────────────────────────────────────── -->
 {% if conference.description %}

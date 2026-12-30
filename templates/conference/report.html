@@ -1,0 +1,311 @@
+{% extends 'conference/base.html' %}
+{% load static content_editor %}
+
+{% block title %}Conference Report: AKILIMO’s First International Conference, Lagos 2026{% endblock %}
+
+{% block meta %}
+<meta name="description" content="The story, outcomes and photographs of the first AKILIMO International Conference, held on 27–28 October 2026 in Lagos, Nigeria.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AKILIMO’s First International Conference Advances Digital Agriculture in Africa">
+<meta property="og:description" content="The story, outcomes and photographs of two days in Lagos, 27–28 October 2026.">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'conference/report-2026/conference-delegates.jpg' %}">
+<meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+
+{% block nav_report %}active{% endblock %}
+
+{% block extra_css %}
+.rp { color: #26332a; font-size: 1.04rem; line-height: 1.75; overflow-x: clip; }
+.rp h1, .rp h2, .rp h3 { font-family: 'Poppins', sans-serif; text-wrap: balance; }
+.rp h2 { font-weight: 700; font-size: clamp(1.75rem, 3.4vw, 2.6rem); line-height: 1.18; letter-spacing: -0.02em; color: var(--conf-dark); margin-bottom: 1.25rem; }
+.rp p { max-width: 66ch; margin-bottom: 1.15rem; }
+.rp img { display: block; width: 100%; height: auto; object-fit: cover; }
+.rp figure { margin: 0; }
+.rp figcaption { font-size: 0.82rem; line-height: 1.5; color: #64716a; margin-top: 0.65rem; }
+.rp-section { padding: clamp(4rem, 8vw, 7rem) 0; }
+.rp-tint { background: var(--conf-surface); }
+.rp-photo { border-radius: 14px; }
+
+/* Opening */
+.rp-hero { background: linear-gradient(150deg, #0D1B0F 0%, #16351b 55%, #1f5a26 100%); color: #fff; padding: clamp(3.5rem, 7vw, 6rem) 0 clamp(9rem, 22vw, 19rem); }
+.rp-hero h1 { font-weight: 800; font-size: clamp(2.1rem, 5vw, 4rem); line-height: 1.08; letter-spacing: -0.03em; max-width: 17em; margin: 0 0 1.5rem; }
+.rp-hero p { color: rgba(255,255,255,0.8); font-size: clamp(1.02rem, 1.5vw, 1.2rem); max-width: 58ch; margin-bottom: 0; }
+.rp-when { color: var(--conf-gold); font-weight: 600; font-size: 0.98rem; margin-bottom: 1.25rem; }
+.rp .rp-group { margin-top: clamp(-16rem, -19vw, -6.5rem); position: relative; }
+.rp-group img { border-radius: 18px; aspect-ratio: 16 / 9; object-position: 50% 60%; box-shadow: 0 30px 70px rgba(13,27,15,0.35); }
+
+/* Who came */
+.rp-turnout { display: grid; grid-template-columns: auto auto 1fr; gap: 2rem clamp(2rem, 6vw, 5rem); align-items: end; padding: clamp(2.5rem, 5vw, 4rem) 0 0; }
+.rp-big { font-family: 'Poppins', sans-serif; font-weight: 800; font-size: clamp(3.4rem, 8vw, 6.2rem); line-height: 0.95; letter-spacing: -0.04em; color: var(--conf-green); }
+.rp-label { font-size: 0.95rem; color: #55625a; margin-top: 0.5rem; }
+.rp-countries { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; font-family: 'Poppins', sans-serif; font-weight: 600; font-size: clamp(1.05rem, 1.8vw, 1.35rem); line-height: 1.6; color: var(--conf-dark); }
+.rp-countries li:not(:last-child)::after { content: '/'; color: var(--conf-gold); margin: 0 0.6rem; }
+
+/* AKILIMO in numbers */
+.rp-journey { background: var(--conf-dark); color: rgba(255,255,255,0.78); }
+.rp-journey h2 { color: #fff; }
+.rp-figures { display: grid; grid-template-columns: repeat(6, 1fr); border-top: 1px solid rgba(255,255,255,0.18); margin-top: clamp(2.5rem, 5vw, 4rem); }
+.rp-figures > div { grid-column: span 2; padding: 1.75rem 1.5rem 1.75rem 0; border-bottom: 1px solid rgba(255,255,255,0.18); }
+.rp-figures > div:nth-child(-n+2) { grid-column: span 3; }
+.rp-figures .rp-big { color: var(--conf-gold); font-size: clamp(2.2rem, 4.4vw, 3.6rem); }
+.rp-figures > div:nth-child(-n+2) .rp-big { font-size: clamp(2.8rem, 7vw, 5.6rem); }
+.rp-figures .rp-label { color: rgba(255,255,255,0.72); }
+
+/* Innovation */
+.rp-trio { display: grid; grid-template-columns: 1.45fr 1fr; grid-template-rows: 1fr 1fr; gap: 1rem; }
+.rp-trio figure { position: relative; min-height: 0; }
+.rp-trio figure:first-child { grid-row: span 2; }
+.rp .rp-trio img { height: 100%; position: absolute; inset: 0; }
+.rp-trio figure:first-child img { object-position: 50% 20%; }
+.rp-trio { min-height: 560px; }
+.rp-trio figcaption, .rp-wide figcaption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 2.5rem 1.1rem 0.95rem; color: #fff; background: linear-gradient(to top, rgba(8,20,10,0.85), transparent); border-radius: 0 0 14px 14px; }
+
+/* Talks */
+.rp-talk { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 0.35rem 2.5rem; padding: 1.6rem 0; border-top: 1px solid #cddcc8; }
+.rp-talk:last-child { border-bottom: 1px solid #cddcc8; }
+.rp-talk h3 { font-size: 1.18rem; font-weight: 700; line-height: 1.35; color: var(--conf-green); margin: 0 0 0.4rem; }
+.rp-talk p { margin: 0; color: #46534b; font-size: 0.98rem; line-height: 1.65; }
+.rp-who { font-weight: 600; color: var(--conf-dark); line-height: 1.45; }
+.rp-who span { display: block; font-weight: 400; font-size: 0.9rem; color: #5f6c64; }
+.rp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.rp-pair img { aspect-ratio: 3 / 2; }
+
+/* Awards */
+.rp-wide { position: relative; }
+.rp-wide img { aspect-ratio: 2.1; }
+
+/* Marketplace */
+.rp-areas { list-style: none; padding: 0; margin: 1.75rem 0 0; }
+.rp-areas li { display: flex; gap: 1rem; align-items: flex-start; padding: 0.8rem 0; border-top: 1px solid #cddcc8; font-weight: 500; line-height: 1.45; }
+.rp-areas i { color: var(--conf-gold-dark); font-size: 1.2rem; line-height: 1.25; flex-shrink: 0; }
+
+/* Shared vision */
+.rp-vision { background: linear-gradient(135deg, #A33600, #C84300); color: #fff; }
+.rp-vision h2 { color: #fff; }
+.rp-vision .rp-statement { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: clamp(1.25rem, 2.5vw, 1.8rem); line-height: 1.45; letter-spacing: -0.01em; max-width: none; margin: 0; }
+.rp-vision .rp-after { font-size: 1.05rem; margin: 0; }
+
+/* Ghana 2028 */
+.rp-next { background: linear-gradient(150deg, #0D1B0F, #1B4020); color: rgba(255,255,255,0.78); }
+.rp-next h2 { color: #fff; font-size: clamp(2.2rem, 5vw, 3.8rem); font-weight: 800; }
+.rp-next h2 em { font-style: normal; color: var(--conf-gold); }
+.rp-next figcaption { color: rgba(255,255,255,0.65); }
+.rp-thanks { border-top: 1px solid rgba(255,255,255,0.18); margin-top: 3.5rem; padding-top: 2rem; }
+.rp-thanks p { margin: 0; max-width: 80ch; }
+
+@media (max-width: 991.98px) {
+    .rp-turnout { grid-template-columns: auto 1fr; align-items: start; }
+    .rp-turnout > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 767.98px) {
+    .rp-group img { aspect-ratio: 3 / 2; border-radius: 12px; }
+    .rp-figures > div, .rp-figures > div:nth-child(-n+2) { grid-column: span 6; padding: 1.25rem 0; }
+    .rp-talk { grid-template-columns: 1fr; }
+    .rp-trio { min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }
+    .rp-trio figure:first-child { grid-column: 1 / -1; grid-row: auto; }
+    .rp .rp-trio img { position: static; height: auto; aspect-ratio: 1; }
+    .rp-trio figure:first-child img { aspect-ratio: 4 / 5; }
+    .rp-trio figcaption { font-size: 0.74rem; padding: 2rem 0.75rem 0.7rem; }
+    .rp-wide img { aspect-ratio: 3 / 2; }
+}
+{% endblock %}
+
+{% block content %}
+<article class="rp">
+
+<header class="rp-hero">
+    <div class="container">
+        <div class="rp-when">{% editable "report.when" "27–28 October 2026, Radisson Blu Hotel, Ikeja, Lagos, Nigeria" %}</div>
+        <h1>{% editable "report.title" "AKILIMO’s First International Conference Advances Digital Agriculture in Africa" %}</h1>
+        <p>{% editable "report.intro" "The AKILIMO Nigeria Association (ANA) convened researchers, government representatives, farmer organisations, agribusinesses, technology providers and development partners under the theme “Transformative Agri-Food Systems: Unlocking the Benefits of Digital Technology.”" %}</p>
+    </div>
+</header>
+
+<section aria-label="Attendance">
+    <div class="container">
+        <figure class="rp-group">
+            <img src="{% static 'conference/report-2026/conference-delegates.jpg' %}" width="1100" height="734" alt="Delegates at the first AKILIMO International Conference in Lagos">
+        </figure>
+        <div class="rp-turnout">
+            <div>
+                <div class="rp-big">{% editable "report.day1_count" "112" %}</div>
+                <div class="rp-label">{% editable "report.day1_label" "participants on day one" %}</div>
+            </div>
+            <div>
+                <div class="rp-big">{% editable "report.day2_count" "92" %}</div>
+                <div class="rp-label">{% editable "report.day2_label" "participants on day two" %}</div>
+            </div>
+            <div>
+                <ul class="rp-countries">{% for country in countries %}<li>{{ country }}</li>{% endfor %}</ul>
+                <div class="rp-label">{% editable "report.countries_label" "seven countries represented, including online participation" %}</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-6">
+                <h2>{% editable "report.journey_title" "Celebrating the AKILIMO journey" %}</h2>
+                <p>{% editable "report.journey_p1" "Opening the conference, the Lagos State Commissioner for Agriculture and Food Systems, represented by Mr. Olusina Shobade, emphasised the importance of research, digital information and market-oriented decisions in agricultural transformation." %}</p>
+                <p>{% editable "report.journey_p2" "ANA President Engr. Fawole Folorunso highlighted AKILIMO’s origins in the International Institute of Tropical Agriculture (IITA) and its growth through farmer networks and partnerships. The presentations by the Nigeria, Ghana and Tanzania associations reinforced the importance of locally led scaling." %}</p>
+            </div>
+            <figure class="col-lg-6">
+                <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/akilimo-team.jpg' %}" alt="Members of the AKILIMO team at the conference" loading="lazy">
+                <figcaption>Members of the AKILIMO team at the conference.</figcaption>
+            </figure>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section rp-journey">
+    <div class="container">
+        <h2>{% editable "report.numbers_title" "What AKILIMO has achieved so far" %}</h2>
+        <p>{% editable "report.numbers_intro" "In his keynote address, IITA Deputy Director General Dr. Bernard Vanlauwe set out how far the work has come." %}</p>
+        <div class="rp-figures">
+            <div><div class="rp-big">{% editable "report.n_farmers" "700,000+" %}</div><div class="rp-label">{% editable "report.n_farmers_label" "farmers reached" %}</div></div>
+            <div><div class="rp-big">{% editable "report.n_reaches" "1.5 million+" %}</div><div class="rp-label">{% editable "report.n_reaches_label" "cumulative reaches" %}</div></div>
+            <div><div class="rp-big">{% editable "report.n_agents" "9,000+" %}</div><div class="rp-label">{% editable "report.n_agents_label" "extension agents trained" %}</div></div>
+            <div><div class="rp-big">{% editable "report.n_uptake" "82%" %}</div><div class="rp-label">{% editable "report.n_uptake_label" "uptake" %}</div></div>
+            <div><div class="rp-big">{% editable "report.n_yield" "22%" %}</div><div class="rp-label">{% editable "report.n_yield_label" "average increase in cassava root yield" %}</div></div>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-5">
+                <h2>{% editable "report.innovation_title" "Digital innovation in action" %}</h2>
+                <p>{% editable "report.innovation_p1" "Live demonstrations brought the AKILIMO App, its AI chatbot and AfricaRice’s RiceAdvice Lite to the forefront. Exhibitors also presented agricultural mechanisation, drone services and Mazao Hub’s farm-clinic model, demonstrating how technology connects agronomic recommendations with practical farm operations." %}</p>
+                <p>{% editable "report.innovation_p2" "Research presentations and the interactive “So What?” dialogue explored agronomy, innovation adoption, gender equity, climate resilience and crop productivity. Participants called for technical assessment of maize, soybean, cocoa, sesame and cashew for wider AKILIMO crop coverage." %}</p>
+                <p>{% editable "report.innovation_p3" "Industry discussions highlighted profitable farming, access to quality inputs, post-harvest management and dependable markets." %}</p>
+            </div>
+            <div class="col-lg-7">
+                <div class="rp-trio">
+                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/akilimo-chatbot-presentation.jpg' %}" alt="A presenter showcases the AKILIMO AI chatbot" loading="lazy"><figcaption>Showcasing the AKILIMO AI chatbot.</figcaption></figure>
+                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/drone-innovation.jpg' %}" alt="Participants beside an agricultural drone display" loading="lazy"><figcaption>Agricultural drones on display.</figcaption></figure>
+                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/innovation-exhibitors.jpg' %}" alt="Exhibitors at the conference innovation display" loading="lazy"><figcaption>Exhibitors at the innovation display.</figcaption></figure>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section rp-tint">
+    <div class="container">
+        <h2>{% editable "report.talks_title" "Presentations and expert insights" %}</h2>
+        <p class="mb-5">{% editable "report.talks_intro" "Speakers from research, extension and industry connected digital agriculture with practical opportunities for farmers and agribusinesses." %}</p>
+        {% for talk in talks %}
+        <div class="rp-talk">
+            <div class="rp-who">{% editable talk.key|add:"_speaker" talk.speaker %}{% if talk.organisation %}<span>{% editable talk.key|add:"_organisation" talk.organisation %}</span>{% endif %}</div>
+            <div>
+                <h3>{% editable talk.key|add:"_title" talk.title %}</h3>
+                <p>{% editable talk.key|add:"_summary" talk.summary %}</p>
+            </div>
+        </div>
+        {% endfor %}
+        <div class="row g-5 align-items-center" style="margin-top:2rem;">
+            <div class="col-lg-5">
+                <p class="mb-0">{% editable "report.plenary" "The Industry Table executive plenary, facilitated by Dr. Thompson Ogunsanmi, brought together representatives of IPA, the Lagos Chamber of Commerce and Industry, OCP Africa, Premier Seed, Mazao Hub and Zowasel. The research pitches and “So What?” dialogue, with research oversight from Dr. Christine Kreye, linked scientific evidence to farmer needs, innovation adoption and commercial relevance." %}</p>
+            </div>
+            <div class="col-lg-7">
+                <div class="rp-pair">
+                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/day-two-panel.jpg' %}" alt="Panellists on stage during the Day 2 industry and partnership programme" loading="lazy"><figcaption>Panellists in the Day 2 industry and partnership programme.</figcaption></figure>
+                    <figure><img class="rp-photo" src="{% static 'conference/report-2026/research-dialogue.jpg' %}" alt="A participant contributes to the research presentation discussion" loading="lazy"><figcaption>A participant contributes to the research discussion.</figcaption></figure>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section">
+    <div class="container">
+        <div class="row g-4 mb-4 align-items-end">
+            <div class="col-lg-6"><h2 class="mb-0">{% editable "report.awards_title" "Recognising excellence and collaboration" %}</h2></div>
+            <div class="col-lg-6"><p class="mb-0">{% editable "report.awards_text" "The awards ceremony celebrated individuals and institutions whose contributions have strengthened agronomic research, agricultural extension, entrepreneurship, women’s inclusion and the sustainability of AKILIMO." %}</p></div>
+        </div>
+        <figure class="rp-wide mb-3">
+            <img class="rp-photo" src="{% static 'conference/report-2026/recognition-ceremony.jpg' %}" alt="An award presentation during the conference recognition ceremony" loading="lazy">
+            <figcaption>An award presentation during the recognition ceremony.</figcaption>
+        </figure>
+        <div class="rp-pair">
+            <figure><img class="rp-photo" src="{% static 'conference/report-2026/award-plaques.jpg' %}" alt="Award plaques presented at the conference" loading="lazy"><figcaption>Award plaques presented at the conference.</figcaption></figure>
+            <figure><img class="rp-photo" src="{% static 'conference/report-2026/johnvents-award.jpg' %}" alt="Presentation of an award to the Johnvents CEO" loading="lazy"><figcaption>Presentation of an award to the Johnvents CEO following his presentation.</figcaption></figure>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section rp-tint">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-6">
+                <figure>
+                    <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/partnership-marketplace.jpg' %}" alt="Participants collaborate around a table during the Partnership Marketplace" loading="lazy">
+                </figure>
+                <figure class="mt-3">
+                    <img class="rp-photo" style="aspect-ratio:1.9;" src="{% static 'conference/report-2026/compiling-discussion-outcomes.jpg' %}" alt="Partners compare notes and compile discussion outcomes" loading="lazy">
+                    <figcaption>Participants collaborate and compile outcomes during the Partnership Marketplace.</figcaption>
+                </figure>
+            </div>
+            <div class="col-lg-6">
+                <h2>{% editable "report.market_title" "Building partnerships that deliver value to farmers" %}</h2>
+                <p>{% editable "report.market_text" "The Partnership Marketplace brought participants together around seven priority areas, connecting expertise and services across the agricultural value chain." %}</p>
+                <ul class="rp-areas">
+                    {% for area in marketplace_areas %}
+                    <li><i class="bi {{ area.icon }}" aria-hidden="true"></i><div>{% editable area.key area.name %}</div></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="rp-section rp-vision">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-8">
+                <h2>{% editable "report.vision_title" "A shared vision for inclusive growth" %}</h2>
+                <p class="rp-statement">{% editable "report.vision_statement" "The conference communiqué prioritised accessible advisory services, quality inputs, coordinated financing, market linkages, continuous extension training, local processing and responsible data sharing." %}</p>
+            </div>
+            <div class="col-lg-4 align-self-end">
+                <p class="rp-after mb-3">{% editable "report.vision_p1" "Participants emphasised measurable benefits for women, young people, smallholder farmers and agricultural enterprises." %}</p>
+                <p class="rp-after">{% editable "report.vision_p2" "ANA will coordinate partnership follow-up, working with research institutions, country associations, businesses and farmer organisations to advance the agreed priorities." %}</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if gallery %}
+<section class="rp-section" id="gallery">
+    <div class="container-xl">
+        <div class="text-center mb-5">
+            <h2 class="mb-2">{% editable "report.gallery_title" "Two days in Lagos, in pictures" %}</h2>
+            <p class="mx-auto mb-0">{% editable "report.gallery_text" "Select any photograph to see it in full." %}</p>
+        </div>
+        {% include 'gallery/_collage.html' %}
+    </div>
+</section>
+{% endif %}
+
+<section class="rp-section rp-next">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-6">
+                <h2>{% editable "report.next_title" "Next stop: <em>Ghana 2028</em>" %}</h2>
+                <p>{% editable "report.next_text" "Participants agreed to hold the international conference every two years, and the AKILIMO Ghana Association accepted to host the next edition in 2028. This decision strengthens collaboration between the Nigeria, Ghana and Tanzania associations and advances a shared commitment to sustainable agricultural transformation across Africa." %}</p>
+            </div>
+            <figure class="col-lg-6">
+                <img class="rp-photo" style="aspect-ratio:3/2;" src="{% static 'conference/report-2026/ghana-country-engagement.jpg' %}" alt="Delegates from the AKILIMO Ghana Association seated on the conference stage" loading="lazy">
+                <figcaption>Delegates from the AKILIMO Ghana Association during country engagement.</figcaption>
+            </figure>
+        </div>
+        <div class="rp-thanks">
+            <p>{% editable "report.thanks" "ANA extends its appreciation to IITA, AfricaRice, partner organisations, sponsors, speakers, exhibitors, participants and the conference organising team for their contributions to the inaugural edition. Together, we are advancing science-based innovation and partnerships that improve the livelihoods of farmers." %}</p>
+        </div>
+    </div>
+</section>
+
+</article>
+{% endblock %}

@@ -1,0 +1,5 @@
+<a class="gx-photo" href="{{ photo.image.url }}" data-title="{{ photo.title }}" data-description="{{ photo.description }}" data-category="{{ photo.category }}"
+   style="{% if area %}grid-area:{{ area }}{% else %}--ratio:{{ photo.css_ratio }}{% endif %}">
+    <img src="{{ photo.thumb_url }}" alt="{{ photo.title }}" loading="lazy" decoding="async">
+    <span class="gx-caption" aria-hidden="true">{{ photo.title }}</span>
+</a>

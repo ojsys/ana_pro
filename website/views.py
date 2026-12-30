@@ -19,6 +19,7 @@ from .models import (
     TrainingProgram, SupportTeam, CallToAction, PageContent, GalleryImage,
     SocialMediaLink, SocialPost
 )
+from .gallery import gallery_collage
 from dashboard.models import PartnerOrganization, AkilimoParticipant, ANANigeriaPartner
 
 
@@ -127,8 +128,8 @@ class HomeView(TemplateView):
             placement__in=['home', 'all']
         ).first()
 
-        # Gallery images
-        context['gallery_images'] = GalleryImage.objects.filter(is_active=True).order_by('order', '-created_at')
+        # Photo collage, shared with the conference pages
+        context['gallery'] = gallery_collage()
 
         return context
 
@@ -218,6 +219,19 @@ class HomeView(TemplateView):
                 is_active=True,
                 show_on_homepage=True
             ).order_by('order')
+
+
+class GalleryView(TemplateView):
+    """Every active gallery photo, with a filter button per category in use"""
+    template_name = 'website/gallery.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        images = list(GalleryImage.objects.filter(is_active=True))
+        used = {image.category for image in images}
+        context['images'] = images
+        context['categories'] = [c for c in GalleryImage.CATEGORY_CHOICES if c[0] in used]
+        return context
 
 
 class AboutView(TemplateView):
